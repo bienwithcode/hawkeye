@@ -1,0 +1,120 @@
+import type { ExtensionAPI, ToolDefinition } from "@earendil-works/pi-coding-agent";
+import { describe, expect, it } from "vitest";
+import registerHawkeyeExtension from "../extensions/hawkeye/index.js";
+
+function createMockPiApi() {
+  const tools = new Map<string, ToolDefinition>();
+  const api = {
+    registerTool(tool: ToolDefinition) {
+      tools.set(tool.name, tool);
+    },
+  } as unknown as ExtensionAPI;
+  return { api, tools };
+}
+
+describe("Hawkeye Pi extension", () => {
+  it("registers all five deterministic tools", () => {
+    const { api, tools } = createMockPiApi();
+    registerHawkeyeExtension(api);
+
+    expect([...tools.keys()].sort()).toEqual([
+      "hawkeye_dedup_findings",
+      "hawkeye_get_prompt",
+      "hawkeye_load_context",
+      "hawkeye_preflight",
+      "hawkeye_tally_votes",
+    ]);
+  });
+
+  it("loads packaged specialist prompts via hawkeye_get_prompt", async () => {
+    const { api, tools } = createMockPiApi();
+    registerHawkeyeExtension(api);
+
+    const getPrompt = tools.get("hawkeye_get_prompt")!;
+    const result = await getPrompt.execute(
+      "call-1",
+      { name: "voter" },
+      undefined,
+      undefined,
+      { cwd: process.cwd() } as never
+    );
+
+    const text = result.content[0].type === "text" ? result.content[0].text : "";
+    expect(text).toContain("Independent Verification Voter");
+    expect(text).toContain("antiMimicryFlag");
+  });
+
+  it("runs dedup -> tally end-to-end through registered extension tools", async () => {
+    const { api, tools } = createMockPiApi();
+    registerHawkeyeExtension(api);
+
+    const dedupTool = tools.get("hawkeye_dedup_findings")!;
+    const tallyTool = tools.get("hawkeye_tally_votes")!;
+
+    const dedupRes = await dedupTool.execute(
+      "call-2",
+      {
+        candidates: [
+          {
+            id: "c1",
+            axis: "correctness",
+            file: "src/math.ts",
+            startLine: 5,
+            endLine: 8,
+            severity: "high",
+            origin: "new",
+            title: "Division by zero when denominator is empty",
+            evidence: "src/math.ts:6 divides by items.length without guard",
+            impact: "Returns NaN on empty cart",
+            suggestedFix: "Return 0 when items.length === 0",
+          },
+        ],
+      },
+      undefined,
+      undefined,
+      { cwd: process.cwd() } as never
+    );
+
+    const dedupPayload = dedupRes.details as {
+      candidateCount: number;
+      findings: unknown[];
+    };
+    expect(dedupPayload.findings).toHaveLength(1);
+
+    const tallyRes = await tallyTool.execute(
+      "call-3",
+      {
+        findings: dedupPayload.findings,
+        ballots: [
+          {
+            findingId: "F-1",
+            voterId: "voter-1",
+            verdict: "keep",
+            verifiedInCode: true,
+            antiMimicryFlag: false,
+            rationale: "Confirmed missing length guard at src/math.ts:6",
+          },
+          {
+            findingId: "F-1",
+            voterId: "voter-2",
+            verdict: "keep",
+            verifiedInCode: true,
+            antiMimicryFlag: false,
+            rationale: "Reproduced NaN with empty array",
+          },
+        ],
+        candidateCount: dedupPayload.candidateCount,
+        riskTier: "medium",
+        repoHealth: "clean",
+      },
+      undefined,
+      undefined,
+      { cwd: process.cwd() } as never
+    );
+
+    const reportText = tallyRes.content[0].type === "text" ? tallyRes.content[0].text : "";
+    expect(reportText).toContain("# Hawkeye Code Review Report");
+    expect(reportText).toContain("## Blocking Issues (1)");
+    expect(reportText).toContain("Division by zero");
+  });
+});
