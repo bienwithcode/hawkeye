@@ -16,10 +16,10 @@ export interface RiskAssessment {
 }
 
 const HIGH_RISK_PATH_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
-  { pattern: /(^|\/)(auth|authentication|authorization|oauth|jwt|session|rbac|acl|permissions?)(\/|\.|$)/i, label: "auth/access-control path" },
-  { pattern: /(^|\/)(security|crypto|cipher|secrets?|vault|kms)(\/|\.|$)/i, label: "security/crypto path" },
-  { pattern: /(^|\/)(payment|billing|checkout|invoice|ledger|wallet|stripe)(\/|\.|$)/i, label: "payment/billing path" },
-  { pattern: /(^|\/)(migrations?|schema|prisma\/schema|alembic)(\/|\.|$)/i, label: "database schema/migration path" },
+  { pattern: /(^|\/|_|-)(auth|authentication|authorization|oauth|jwt|session|rbac|acl|permissions?)(\/|_|-|\.|$)/i, label: "auth/access-control path" },
+  { pattern: /(^|\/|_|-)(security|crypto|cipher|secrets?|vault|kms)(\/|_|-|\.|$)/i, label: "security/crypto path" },
+  { pattern: /(^|\/|_|-)(payment|billing|checkout|invoice|ledger|wallet|stripe)(\/|_|-|\.|$)/i, label: "payment/billing path" },
+  { pattern: /(^|\/|_|-)(migrations?|schema|prisma\/schema|alembic)(\/|_|-|\.|$)/i, label: "database schema/migration path" },
   { pattern: /(^|\/)(\.github\/workflows|terraform|k8s|helm|Dockerfile|docker-compose|nginx)/i, label: "CI/infrastructure config path" },
 ];
 

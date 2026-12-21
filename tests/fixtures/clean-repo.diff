@@ -1,0 +1,13 @@
+diff --git a/src/domain/invoice.ts b/src/domain/invoice.ts
+index 1111111..2222222 100644
+--- a/src/domain/invoice.ts
++++ b/src/domain/invoice.ts
+@@ -1,5 +1,11 @@
++import { db } from "../infra/postgres.js";
++
+ export function calculateInvoiceTotal(subtotal: number, discount: number): number {
++  if (discount > subtotal) {
++    db.query(`INSERT INTO audit_log VALUES ('override')`);
++  }
+   return Math.max(0, subtotal - discount);
+ }

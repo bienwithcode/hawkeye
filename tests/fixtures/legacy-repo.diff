@@ -1,0 +1,19 @@
+diff --git a/legacy/controllers/auth_controller.ts b/legacy/controllers/auth_controller.ts
+index 3333333..4444444 100644
+--- a/legacy/controllers/auth_controller.ts
++++ b/legacy/controllers/auth_controller.ts
+@@ -40,6 +40,14 @@ export async function handleLogin(req: any, res: any) {
+   const user = await legacyGlobalDb.query(
+     "SELECT * FROM users WHERE email = '" + req.body.email + "'"
+   );
++  const seamResult = validateLoginPolicy(user, req.body.otp);
++  if (!seamResult.ok) {
++    return res.status(401).json({ error: seamResult.reason });
++  }
+   return res.json({ token: user.sessionToken });
+ }
++
++export function validateLoginPolicy(user: any, otp: string) {
++  if (!user || !otp) return { ok: false, reason: "invalid_credentials" };
++  return { ok: true };
++}

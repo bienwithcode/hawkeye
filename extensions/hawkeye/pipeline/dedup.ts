@@ -92,11 +92,12 @@ function shouldMerge(existing: DeduplicatedFinding, candidate: CandidateFinding)
     return false;
   }
 
+  const similarity = jaccardSimilarity(existing.title, candidate.title);
   if (existing.axis === candidate.axis) {
-    return true;
+    return similarity >= 0.3;
   }
 
-  return jaccardSimilarity(existing.title, candidate.title) >= 0.45;
+  return similarity >= 0.45;
 }
 
 function mergeStringsUnique(primary: string, secondary: string): string {
