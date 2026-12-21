@@ -1,0 +1,50 @@
+{
+  "name": "hawkeye",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Multi-agent, evidence-based code review Pi extension powered by cross-model voting and pi-schematic",
+  "license": "Apache-2.0",
+  "keywords": [
+    "pi-package",
+    "code-review",
+    "multi-agent",
+    "pi-schematic"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "files": [
+    "extensions/",
+    "prompts/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": ">=0.99.2",
+    "@earendil-works/pi-coding-agent": ">=0.99.2",
+    "typebox": ">=1.3.27"
+  },
+  "dependencies": {
+    "typebox": "^1.3.27"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "^0.99.2",
+    "@earendil-works/pi-coding-agent": "^0.99.2",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  },
+  "pi": {
+    "extensions": [
+      "./extensions/hawkeye/index.ts"
+    ],
+    "prompts": [
+      "./prompts"
+    ]
+  }
+}

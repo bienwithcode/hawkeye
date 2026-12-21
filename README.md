@@ -1,0 +1,89 @@
+# Hawkeye
+
+**Hawkeye** is a multi-agent, evidence-based code review extension for [Pi](https://pi.dev), designed to work alongside [`@chunkhound/pi-schematic`](https://github.com/chunkhound/pi-schematic).
+
+It combines:
+- **Upstream 3-Way Scope & Spec Gate (`Ticket/Spec ↔ PR Description ↔ Diff`)** — including chronological ticket comment normalization so amended or descoped requirements never trigger false positives.
+- **Five Classical Review Dimensions** — Design, Correctness & Edge Cases, Readability & Maintainability, Security & Performance, and Tests.
+- **Cross-Model Verification & Deterministic Quorum Voting** — filters out AI hallucinations, subjective nits, and anti-pattern mimicry.
+- **First-Principles, Legacy-Safe Review** — evaluates delta quality and Strangler/Seam discipline on both clean and degraded legacy repositories without ever forcing new code to imitate bad legacy patterns.
+
+---
+
+## Prerequisites
+
+### Required
+- **Node.js** `>= 22.19.0`
+- **Pi CLI** `>= 1.8.0`
+- **`@chunkhound/pi-schematic`** installed in Pi:
+  ```bash
+  pi install npm:@chunkhound/pi-schematic
+  ```
+- **`git`** available in `PATH`
+
+### Optional (for Ticket & PR Compliance Gate)
+- **GitHub CLI (`gh`)** — required when loading GitHub PRs or Issues (`--pr`, `--ticket`):
+  ```bash
+  gh auth login
+  ```
+- **Jira CLI (`jira`, [`ankitpokhrel/jira-cli`](https://github.com/ankitpokhrel/jira-cli))** — required when loading Jira tickets and comment threads (`--ticket PROJ-123`):
+  ```bash
+  jira init
+  ```
+- Local Markdown/text files work out of the box with no external CLI required.
+
+---
+
+## Installation
+
+Install Hawkeye locally from this repository:
+
+```bash
+pi install /path/to/hawkeye/src
+```
+
+---
+
+## Model Group Configuration (`pi-schematic`)
+
+Configure semantic roles once via `/model-groups` in Pi so Hawkeye can run cross-model-family voting:
+
+| Model Group | Role | Recommended Profile |
+| :--- | :--- | :--- |
+| `hawkeye-scout` | Fast repo probe & ticket comment normalizer | Fast, low-cost reasoning model |
+| `hawkeye-hunter` | Parallel code & scope hunting | Strong coding/reasoning model |
+| `hawkeye-voter-1` | Independent verification voter #1 | Model Family A (e.g., Claude) |
+| `hawkeye-voter-2` | Independent verification voter #2 | Model Family B (e.g., GPT/o-series) |
+| `hawkeye-voter-3` | Independent verification voter #3 | Model Family C (e.g., Gemini) |
+
+> If fewer than 3 model families are configured, Hawkeye still runs independent verification in isolated contexts and falls back gracefully.
+
+---
+
+## Usage
+
+Run `/hawkeye-review` inside any target repository in Pi:
+
+```text
+# Review current working tree / staged changes
+/hawkeye-review
+
+# Review against main with a Jira ticket and GitHub PR description
+/hawkeye-review --base main --ticket PROJ-123 --pr 456
+
+# Review with local spec file and export JSON report
+/hawkeye-review --ticket ./spec.md --json --out ./review.json
+
+# Override risk tier depth
+/hawkeye-review --mode thorough
+```
+
+---
+
+## Development
+
+```bash
+npm install
+npm run typecheck
+npm test
+```
