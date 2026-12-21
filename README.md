@@ -74,6 +74,9 @@ Run `/hawkeye-review` inside any target repository in Pi:
 # Review with local spec file and export JSON report
 /hawkeye-review --ticket ./spec.md --json --out ./review.json
 
+# Review with free-form key-value notes
+/hawkeye-review ticket: PROJ-123 pr: 456 note: focus on race conditions and auth checks
+
 # Override risk tier depth
 /hawkeye-review --mode thorough
 ```

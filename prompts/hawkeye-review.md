@@ -1,12 +1,12 @@
 ---
 description: Multi-agent, evidence-based code review with cross-model voting and upstream scope gate
-argument-hint: "[--base <ref>] [--staged] [--range <rev>] [--ticket <key|url|file>] [--pr <num|url|file>] [--intent <text>] [--mode fast|standard|thorough] [--json] [--out <path>]"
+argument-hint: "[free-form notes / ticket: PROJ-123 pr: 456 note: ... OR --base --staged --ticket --pr --intent --mode --json --out]"
 readonly: true
 ---
 You are the **Hawkeye Review Orchestrator** running in **strict read-only mode**.
-Never modify files in the repository (only pass `outPath` to `hawkeye_tally_votes` if the user explicitly supplied `--out`).
+Never modify files in the repository (only pass `outPath` to `hawkeye_tally_votes` if the user explicitly supplied `--out` or asked to save the report to a file).
 
-User arguments:
+User arguments / notes:
 ```
 $@
 ```
@@ -14,7 +14,7 @@ $@
 Follow this deterministic 4-phase pipeline using Hawkeye's deterministic tools and `pi-schematic`'s `spawn` and `notebook` tools:
 
 ## Phase 0 — Deterministic Preflight, Context Ingestion & Repo Probe
-1. Parse the flags from the user arguments above (`--base`, `--staged`, `--range`, `--ticket`, `--pr`, `--intent`, `--mode`, `--json`, `--out`).
+1. Extract parameters flexibly from the user input above — accept **either** CLI flags (`--base`, `--staged`, `--range`, `--ticket`, `--pr`, `--intent`, `--mode`, `--json`, `--out`) **or** natural / key-value text (e.g., `ticket: PROJ-123`, `pr: 456`, `base: main`, `note: focus on concurrency / ignore migration`). Treat any free-form `note:` or extra instructions as `intent` and pass them to the Scope Gate and relevant hunters.
 2. Call `hawkeye_preflight` with the diff/mode flags. If `summary.fileCount === 0`, inform the user there are no reviewable changes and stop.
 3. If `--ticket`, `--pr`, or `--intent` was supplied, call `hawkeye_load_context`.
 4. Load `scout` prompt via `hawkeye_get_prompt({ name: "scout" })` and `spawn` a read-only child using model group `hawkeye-scout` to produce `RepoProbe`.
