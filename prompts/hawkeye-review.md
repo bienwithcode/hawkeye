@@ -37,7 +37,7 @@ Follow this deterministic 4-phase pipeline using Hawkeye's deterministic tools a
     5. `hunter-tests`
   - When `risk.runAllFiveHunters === false` (`low` risk): run 2 focused parallel passes (`hunter-correctness` + `hunter-security-perf` combined, and `hunter-design` + `hunter-tests` combined).
 - Wait for all spawned hunters to complete.
-- Collect all `CandidateFinding` arrays (including Phase 1A findings) and call `hawkeye_dedup_findings`.
+- Collect all `CandidateFinding` arrays (including Phase 1A findings) and call `hawkeye_dedup_findings` passing both `candidates` and `touchedFiles` (the list of file paths from `hawkeye_preflight.summary.touchedFiles`).
 - If `deduplicatedCount === 0`, call `hawkeye_tally_votes` with empty arrays to emit the clean verdict report and stop.
 
 ## Phase 2 — Cross-Model Verification & Voting

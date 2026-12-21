@@ -149,9 +149,14 @@ export function registerHawkeyeExtension(pi: ExtensionAPI): void {
     annotations: { readOnlyHint: true },
     parameters: Type.Object({
       candidates: Type.Array(CandidateFindingSchema),
+      touchedFiles: Type.Optional(
+        Type.Array(Type.String(), {
+          description: "Optional canonical touched file paths from hawkeye_preflight for path normalization",
+        })
+      ),
     }),
     async execute(_toolCallId, params) {
-      const deduplicated = deduplicateFindings(params.candidates);
+      const deduplicated = deduplicateFindings(params.candidates, params.touchedFiles);
       const payload = {
         candidateCount: params.candidates.length,
         deduplicatedCount: deduplicated.length,

@@ -81,4 +81,31 @@ describe("deduplicateFindings", () => {
     expect(result).toHaveLength(2);
     expect(result.map((f) => f.id)).toEqual(["F-1", "F-2"]);
   });
+
+  it("normalizes prefixed file paths against touchedFiles so duplicates merge cleanly", () => {
+    const result = deduplicateFindings(
+      [
+        makeCandidate({
+          id: "h1",
+          file: "src/cache/store.ts",
+          startLine: 40,
+          endLine: 44,
+          title: "Cache key built from unsanitized tenant header",
+        }),
+        makeCandidate({
+          id: "h2",
+          axis: "readability",
+          file: "packages/api/src/cache/store.ts",
+          startLine: 41,
+          endLine: 44,
+          title: "Cache key built from raw tenant header",
+        }),
+      ],
+      ["src/cache/store.ts"]
+    );
+
+    expect(result).toHaveLength(1);
+    expect(result[0].file).toBe("src/cache/store.ts");
+    expect(result[0].mergedFromIds).toEqual(["h1", "h2"]);
+  });
 });

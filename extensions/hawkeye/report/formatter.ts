@@ -43,7 +43,7 @@ export function formatMarkdownReport(report: FinalReviewReport): string {
     "# Hawkeye Code Review Report",
     "",
     `- **Risk Tier**: \`${report.riskTier}\` | **Repo Health**: \`${report.repoHealth}\``,
-    `- **Findings**: ${report.stats.candidateCount} candidates → ${report.stats.deduplicatedCount} deduplicated → **${report.stats.survivedCount} survived** (${report.stats.rejectedCount} rejected, ${report.stats.antiMimicryRejectedCount} anti-mimicry vetoed)`,
+    `- **Findings**: ${report.stats.candidateCount} candidates → ${report.stats.deduplicatedCount} deduplicated → **${report.stats.survivedCount} survived** (${report.stats.rejectedCount} rejected, ${report.stats.antiMimicryRejectedCount} anti-mimicry vetoed, ${report.stats.duplicateRejectedCount} duplicates suppressed)`,
   ];
 
   if (report.intent) {
@@ -69,6 +69,7 @@ export function formatMarkdownReport(report: FinalReviewReport): string {
   const sections = [
     formatFindingSection("Blocking Issues", report.blocking),
     formatFindingSection("Important Issues", report.important),
+    formatFindingSection("Minor Suggestions", report.minor),
     formatFindingSection("Legacy Boundary Advisories (Non-Blocking)", report.legacyBoundary),
     formatFindingSection("Pre-Existing Observations (Informational)", report.preExisting),
   ].filter(Boolean);

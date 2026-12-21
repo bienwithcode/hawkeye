@@ -116,7 +116,7 @@ describe("tallyVotes", () => {
     expect(report.preExisting).toHaveLength(1);
   });
 
-  it("applies severity downgrade when majority of supporting voters downgrade", () => {
+  it("applies severity downgrade when majority of supporting voters downgrade and routes low to minor", () => {
     const report = tallyVotes({
       findings: [makeFinding({ severity: "high" })],
       ballots: [
@@ -130,7 +130,31 @@ describe("tallyVotes", () => {
     });
 
     expect(report.blocking).toHaveLength(0);
+    expect(report.important).toHaveLength(0);
+    expect(report.minor).toHaveLength(1);
+    expect(report.minor[0].finalSeverity).toBe("low");
+  });
+
+  it("suppresses cross-file duplicates flagged with duplicateOf by >= 2/3 voters", () => {
+    const report = tallyVotes({
+      findings: [
+        makeFinding({ id: "F-1", file: "src/api/handler.ts", severity: "medium" }),
+        makeFinding({ id: "F-2", file: "src/api/router.ts", axis: "readability", severity: "low" }),
+      ],
+      ballots: [
+        makeBallot({ findingId: "F-1", voterId: "v1", verdict: "keep" }),
+        makeBallot({ findingId: "F-1", voterId: "v2", verdict: "keep" }),
+        makeBallot({ findingId: "F-2", voterId: "v1", verdict: "reject", duplicateOf: "F-1" }),
+        makeBallot({ findingId: "F-2", voterId: "v2", verdict: "reject", duplicateOf: "F-1" }),
+        makeBallot({ findingId: "F-2", voterId: "v3", verdict: "keep" }),
+      ],
+      candidateCount: 2,
+      riskTier: "medium",
+      repoHealth: "mixed",
+    });
+
     expect(report.important).toHaveLength(1);
-    expect(report.important[0].finalSeverity).toBe("low");
+    expect(report.minor).toHaveLength(0);
+    expect(report.stats.duplicateRejectedCount).toBe(1);
   });
 });

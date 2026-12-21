@@ -112,7 +112,31 @@ function mergeStringsUnique(primary: string, secondary: string): string {
   return `${normA} | ${normB}`;
 }
 
-export function deduplicateFindings(candidates: CandidateFinding[]): DeduplicatedFinding[] {
+export function normalizeFindingPath(
+  file: string | undefined,
+  touchedFiles: string[] = []
+): string | undefined {
+  if (!file) {
+    return undefined;
+  }
+  const cleaned = file.trim().replace(/\\/g, "/").replace(/^\.\//, "");
+  if (touchedFiles.length === 0) {
+    return cleaned;
+  }
+  if (touchedFiles.includes(cleaned)) {
+    return cleaned;
+  }
+  // Match when a hunter prefixed a parent directory (e.g. projects/repo/src/a.ts vs src/a.ts)
+  const suffixMatch = touchedFiles.find(
+    (tf) => cleaned.endsWith(`/${tf}`) || tf.endsWith(`/${cleaned}`)
+  );
+  return suffixMatch ?? cleaned;
+}
+
+export function deduplicateFindings(
+  candidates: CandidateFinding[],
+  touchedFiles: string[] = []
+): DeduplicatedFinding[] {
   const groups: DeduplicatedFinding[] = [];
 
   for (const raw of candidates) {
@@ -127,6 +151,7 @@ export function deduplicateFindings(candidates: CandidateFinding[]): Deduplicate
 
     const normalized: CandidateFinding = {
       ...raw,
+      file: normalizeFindingPath(raw.file, touchedFiles),
       startLine,
       endLine,
     };

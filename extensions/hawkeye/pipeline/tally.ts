@@ -94,11 +94,13 @@ export function tallyVotes(input: TallyInput): FinalReviewReport {
 
   const blocking: ResolvedFinding[] = [];
   const important: ResolvedFinding[] = [];
+  const minor: ResolvedFinding[] = [];
   const legacyBoundary: ResolvedFinding[] = [];
   const preExisting: ResolvedFinding[] = [];
 
   let rejectedCount = 0;
   let antiMimicryRejectedCount = 0;
+  let duplicateRejectedCount = 0;
 
   for (const finding of input.findings) {
     const ballots = ballotsByFinding.get(finding.id) ?? [];
@@ -108,11 +110,21 @@ export function tallyVotes(input: TallyInput): FinalReviewReport {
     const downgradeVotes = ballots.filter((b) => b.verdict === "downgrade").length;
     const rejectVotes = ballots.filter((b) => b.verdict === "reject").length;
     const antiMimicryVotes = ballots.filter((b) => b.antiMimicryFlag).length;
+    const duplicateVotes = ballots.filter(
+      (b) => b.verdict === "reject" && Boolean(b.duplicateOf)
+    ).length;
 
     // Hard anti-mimicry veto
     if (totalVotes > 0 && antiMimicryVotes >= quorumThreshold(totalVotes)) {
       rejectedCount += 1;
       antiMimicryRejectedCount += 1;
+      continue;
+    }
+
+    // Cross-file / cross-axis duplicate suppression by voters
+    if (totalVotes > 0 && duplicateVotes >= quorumThreshold(totalVotes)) {
+      rejectedCount += 1;
+      duplicateRejectedCount += 1;
       continue;
     }
 
@@ -159,14 +171,17 @@ export function tallyVotes(input: TallyInput): FinalReviewReport {
       legacyBoundary.push(resolved);
     } else if (finalSeverity === "critical" || finalSeverity === "high") {
       blocking.push(resolved);
-    } else {
+    } else if (finalSeverity === "medium") {
       important.push(resolved);
+    } else {
+      minor.push(resolved);
     }
   }
 
   const survivedCount =
     blocking.length +
     important.length +
+    minor.length +
     legacyBoundary.length +
     preExisting.length;
 
@@ -177,6 +192,7 @@ export function tallyVotes(input: TallyInput): FinalReviewReport {
     requirementCoverage: input.requirementCoverage,
     blocking,
     important,
+    minor,
     legacyBoundary,
     preExisting,
     stats: {
@@ -185,6 +201,7 @@ export function tallyVotes(input: TallyInput): FinalReviewReport {
       survivedCount,
       rejectedCount,
       antiMimicryRejectedCount,
+      duplicateRejectedCount,
     },
   };
 }

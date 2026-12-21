@@ -181,6 +181,7 @@ export const VoteBallotSchema = Type.Object({
   adjustedOrigin: Type.Optional(FindingOriginSchema),
   verifiedInCode: Type.Boolean(),
   antiMimicryFlag: Type.Boolean(),
+  duplicateOf: Type.Optional(Type.String({ minLength: 1 })),
   rationale: Type.String({ minLength: 1 }),
 });
 export type VoteBallot = Static<typeof VoteBallotSchema>;
@@ -206,6 +207,7 @@ export const FinalReviewReportSchema = Type.Object({
   requirementCoverage: Type.Optional(Type.Array(RequirementCoverageEntrySchema)),
   blocking: Type.Array(ResolvedFindingSchema),
   important: Type.Array(ResolvedFindingSchema),
+  minor: Type.Array(ResolvedFindingSchema),
   legacyBoundary: Type.Array(ResolvedFindingSchema),
   preExisting: Type.Array(ResolvedFindingSchema),
   stats: Type.Object({
@@ -214,6 +216,7 @@ export const FinalReviewReportSchema = Type.Object({
     survivedCount: Type.Integer({ minimum: 0 }),
     rejectedCount: Type.Integer({ minimum: 0 }),
     antiMimicryRejectedCount: Type.Integer({ minimum: 0 }),
+    duplicateRejectedCount: Type.Integer({ minimum: 0 }),
   }),
 });
 export type FinalReviewReport = Static<typeof FinalReviewReportSchema>;

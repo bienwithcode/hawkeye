@@ -50,6 +50,7 @@ const SAMPLE_REPORT: FinalReviewReport = {
     },
   ],
   important: [],
+  minor: [],
   legacyBoundary: [],
   preExisting: [],
   stats: {
@@ -58,6 +59,7 @@ const SAMPLE_REPORT: FinalReviewReport = {
     survivedCount: 1,
     rejectedCount: 2,
     antiMimicryRejectedCount: 1,
+    duplicateRejectedCount: 1,
   },
 };
 
