@@ -46,11 +46,13 @@ Follow this deterministic 4-phase pipeline using Hawkeye's deterministic tools a
   - When `risk.recommendedVoterCount === 3`: spawn 3 voters using model groups `hawkeye-voter-1`, `hawkeye-voter-2`, `hawkeye-voter-3` (fall back to `hawkeye-hunter` if a voter group is not configured).
   - When `risk.recommendedVoterCount === 1`: spawn 1 independent adversarial voter (`hawkeye-voter-1` or `hawkeye-hunter`).
 - Wait for all voters to return their `VoteBallot[]` arrays.
+- Stamp every ballot with the voter that produced it: `voterId` = the model group used for that voter (e.g. `hawkeye-voter-2`), `voterModel` = the concrete model that actually ran (as reported by `spawn`). Never invent ballots for a voter that did not return one, and never drop ballots: a missing ballot is counted as `reject` by the tally.
 
 ## Phase 3 — Deterministic Tally & Final Report
 - Call `hawkeye_tally_votes` with:
   - `findings` (from `hawkeye_dedup_findings`)
-  - `ballots` (concatenated from all voters, ensuring each has a distinct `voterId`)
+  - `ballots` (concatenated from all voters, unmodified, each stamped with `voterId` and `voterModel`)
+  - `expectedVoterIds` (the `voterId` of every voter you spawned) and `expectedVoterCount: risk.recommendedVoterCount`
   - `candidateCount`
   - `riskTier: risk.tier`
   - `repoHealth: repoProbe.repoHealth`

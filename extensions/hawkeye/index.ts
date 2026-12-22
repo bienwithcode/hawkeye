@@ -183,6 +183,14 @@ export function registerHawkeyeExtension(pi: ExtensionAPI): void {
       repoHealth: RepoHealthSchema,
       intent: Type.Optional(Type.String()),
       requirementCoverage: Type.Optional(Type.Array(RequirementCoverageEntrySchema)),
+      expectedVoterIds: Type.Optional(
+        Type.Array(Type.String({ minLength: 1 }), {
+          description: "voterId of every voter spawned in Phase 2; a voter with no ballot for a finding counts as reject",
+        })
+      ),
+      expectedVoterCount: Type.Optional(
+        Type.Integer({ minimum: 0, description: "Number of voters spawned in Phase 2 (risk.recommendedVoterCount)" })
+      ),
       format: Type.Optional(Type.Union([Type.Literal("markdown"), Type.Literal("json")])),
       outPath: Type.Optional(Type.String({ description: "Optional output file path to write report" })),
     }),
@@ -195,6 +203,8 @@ export function registerHawkeyeExtension(pi: ExtensionAPI): void {
         repoHealth: params.repoHealth,
         intent: params.intent,
         requirementCoverage: params.requirementCoverage,
+        expectedVoterIds: params.expectedVoterIds,
+        expectedVoterCount: params.expectedVoterCount,
       });
 
       const rendered =

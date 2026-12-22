@@ -47,12 +47,27 @@ const SAMPLE_REPORT: FinalReviewReport = {
       antiMimicryVotes: 0,
       needsHumanVerification: true,
       voterRationales: ["[v1:keep] Verified IDOR path"],
+      ballots: [
+        {
+          findingId: "F-1",
+          voterId: "v1",
+          voterModel: "model-a",
+          verdict: "keep",
+          verifiedInCode: true,
+          antiMimicryFlag: false,
+          rationale: "Verified IDOR path",
+        },
+      ],
+      missingVoterIds: [],
     },
   ],
   important: [],
   minor: [],
   legacyBoundary: [],
   preExisting: [],
+  rejected: [],
+  voters: [{ voterId: "v1", voterModel: "model-a", keep: 1, downgrade: 0, reject: 0, missing: 0 }],
+  warnings: [],
   stats: {
     candidateCount: 4,
     deduplicatedCount: 3,
@@ -60,6 +75,9 @@ const SAMPLE_REPORT: FinalReviewReport = {
     rejectedCount: 2,
     antiMimicryRejectedCount: 1,
     duplicateRejectedCount: 1,
+    missingBallotCount: 0,
+    orphanBallotCount: 0,
+    duplicateBallotCount: 0,
   },
 };
 
