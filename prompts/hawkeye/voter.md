@@ -36,6 +36,8 @@ You operate in a **clean, isolated read-only context** after Phase 1 hunting. Yo
    - Demands to rewrite untouched legacy architecture outside PR scope → vote **`reject`** (or **`downgrade`** with `adjustedOrigin: "legacy-boundary"` if a minimal seam suggestion is genuinely helpful).
 5. **Cross-File / Cross-Axis Duplicate Suppression (`duplicateOf`)**:
    - If a finding describes the exact same root issue as an earlier finding in the batch (even if filed under a different file or axis, e.g., caller vs. callee), vote **`reject`** and set `duplicateOf` to the earlier finding's ID (e.g., `"F-3"`).
+   - Findings carrying `possibleDuplicateOf` were flagged deterministically because they cite each other's code and share identifiers. Treat it as a hint only: set `duplicateOf` when the root cause and the fix are the same; otherwise judge the finding on its own merits.
+   - Findings with `additionalLocations` were already merged from several files; verify every listed location.
 6. **Severity & Origin Calibration**:
    - If a finding is real but overstated (e.g., marked `critical` when it is `low`, or marked `new` when it is actually `pre-existing` or `legacy-boundary`), vote **`downgrade`** and set `adjustedSeverity` and/or `adjustedOrigin`.
    - Vote **`keep`** only when the finding is verified, actionable, scope-appropriate, and accurately classified.

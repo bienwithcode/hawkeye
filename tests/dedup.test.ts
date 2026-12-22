@@ -108,4 +108,98 @@ describe("deduplicateFindings", () => {
     expect(result[0].file).toBe("src/cache/store.ts");
     expect(result[0].mergedFromIds).toEqual(["h1", "h2"]);
   });
+
+  it("merges cross-file findings that cite each other's location and share a symbol", () => {
+    const result = deduplicateFindings([
+      makeCandidate({
+        id: "design-1",
+        axis: "design",
+        file: "src/config/loader.ts",
+        startLine: 40,
+        endLine: 44,
+        title: "Retry budget published through a mutable global",
+        evidence:
+          "src/config/loader.ts:41 assigns `globalThis.retryBudget`; src/http/client.ts:88-92 reads `globalThis.retryBudget ?? 3`.",
+      }),
+      makeCandidate({
+        id: "read-1",
+        axis: "readability",
+        file: "src/http/client.ts",
+        startLine: 88,
+        endLine: 92,
+        title: "Client depends on an undeclared value set by another module",
+        evidence: "client.ts:90 reads `retryBudget`, which is only assigned in src/config/loader.ts:41.",
+      }),
+    ]);
+
+    expect(result).toHaveLength(1);
+    expect(result[0].mergedFromIds).toEqual(["design-1", "read-1"]);
+    expect(result[0].file).toBe("src/config/loader.ts");
+    expect(result[0].startLine).toBe(40);
+    expect(result[0].additionalLocations).toEqual([{ file: "src/http/client.ts", startLine: 88, endLine: 92 }]);
+  });
+
+  it("only hints (does not merge) when the cross-reference is one-way", () => {
+    const result = deduplicateFindings([
+      makeCandidate({
+        id: "design-1",
+        axis: "design",
+        file: "src/jobs/scheduler.ts",
+        startLine: 10,
+        endLine: 20,
+        title: "Flag inverted by the caller instead of passed to the policy",
+        evidence:
+          "`const strict = !FlagReader.isLenientMode()` overrides `maxAttempts` before `RetryPolicy.evaluate()`.",
+      }),
+      makeCandidate({
+        id: "read-1",
+        axis: "readability",
+        file: "src/flags/FlagReader.ts",
+        startLine: 30,
+        endLine: 34,
+        title: "Flag name says lenient mode but also controls retry limits",
+        evidence:
+          "`isLenientMode()` is used in src/jobs/scheduler.ts:12 to compute `strict`, which also changes `RetryPolicy` limits.",
+      }),
+    ]);
+
+    expect(result).toHaveLength(2);
+    expect(result[1].possibleDuplicateOf).toEqual(["F-1"]);
+  });
+
+  it("never merges or hints a defect with a structural or missing-test finding at a cited location", () => {
+    const result = deduplicateFindings([
+      makeCandidate({
+        id: "design-1",
+        axis: "design",
+        file: "src/http/middleware.ts",
+        startLine: 50,
+        endLine: 55,
+        title: "Error mapper special-cases individual route IDs",
+        evidence: "src/http/middleware.ts:51 returns early for `#healthRoute` inside `mapErrorResponse`.",
+      }),
+      makeCandidate({
+        id: "tests-1",
+        axis: "tests",
+        file: "test/middleware.spec.ts",
+        startLine: 5,
+        endLine: 15,
+        title: "No test covers the error mapper early return",
+        evidence: "src/http/middleware.ts:51-54 adds the `#healthRoute` check to `mapErrorResponse`; no test asserts it.",
+      }),
+      makeCandidate({
+        id: "correct-1",
+        axis: "correctness",
+        file: "src/queue/worker.ts",
+        startLine: 200,
+        endLine: 207,
+        title: "Message acknowledged before the handler resolves",
+        evidence:
+          "src/queue/worker.ts:204 calls `ackMessage` before `await handler`; same pattern at src/http/middleware.ts:52 in `mapErrorResponse`.",
+      }),
+    ]);
+
+    expect(result).toHaveLength(3);
+    expect(result.every((f) => f.possibleDuplicateOf === undefined)).toBe(true);
+  });
 });
