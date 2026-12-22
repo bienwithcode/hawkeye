@@ -83,6 +83,21 @@ Run `/hawkeye-review` inside any target repository in Pi:
 
 ---
 
+## Run Logs (Audit Trail)
+
+Every review writes an audit log **outside the reviewed repository**:
+
+```text
+~/.hawkeye/runs/<timestamp>-<ticket>-<pr>/
+├── run.json   # findings, every raw VoteBallot (verdict, rationale, voterModel), per-finding outcome, warnings
+└── report.md  # the rendered Markdown report
+```
+
+- Override the location with `HAWKEYE_RUNS_DIR`, or ask for a specific directory in the review request.
+- Use `run.json` to audit the voter panel: rejection reasons, missing ballots (counted as `reject`), and which concrete models actually voted.
+
+---
+
 ## Development
 
 ```bash

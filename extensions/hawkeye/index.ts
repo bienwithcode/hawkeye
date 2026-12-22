@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { loadReviewContext } from "./context/requirements.js";
-import { extractGitDiff } from "./git/diff.js";
+import { extractGitDiff, readRepoInfo } from "./git/diff.js";
 import { deduplicateFindings } from "./pipeline/dedup.js";
 import { tallyVotes } from "./pipeline/tally.js";
 import {
@@ -12,6 +12,7 @@ import {
   formatMarkdownReport,
   writeReportToFile,
 } from "./report/formatter.js";
+import { buildRunLog, defaultRunLogDir, writeRunLog } from "./report/run-log.js";
 import { classifyRisk } from "./triage/risk-classifier.js";
 import {
   CandidateFindingSchema,
@@ -73,12 +74,15 @@ export function registerHawkeyeExtension(pi: ExtensionAPI): void {
       mode: Type.Optional(ReviewModeSchema),
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-      const diff = await extractGitDiff({
-        cwd: ctx.cwd,
-        staged: params.staged,
-        base: params.base,
-        range: params.range,
-      });
+      const [diff, repo] = await Promise.all([
+        extractGitDiff({
+          cwd: ctx.cwd,
+          staged: params.staged,
+          base: params.base,
+          range: params.range,
+        }),
+        readRepoInfo(ctx.cwd),
+      ]);
       const risk = classifyRisk({
         files: diff.files,
         modeOverride: params.mode,
@@ -86,6 +90,7 @@ export function registerHawkeyeExtension(pi: ExtensionAPI): void {
 
       const payload = {
         risk,
+        repo,
         summary: {
           fileCount: diff.files.length,
           skippedFiles: diff.skippedFiles,
@@ -193,6 +198,30 @@ export function registerHawkeyeExtension(pi: ExtensionAPI): void {
       ),
       format: Type.Optional(Type.Union([Type.Literal("markdown"), Type.Literal("json")])),
       outPath: Type.Optional(Type.String({ description: "Optional output file path to write report" })),
+      saveRunLog: Type.Optional(
+        Type.Boolean({
+          description:
+            "Write the audit run log (run.json with every ballot, rationale and voter model, plus report.md). Default true.",
+        })
+      ),
+      runLogDir: Type.Optional(
+        Type.String({
+          description: "Directory for run logs. Default: $HAWKEYE_RUNS_DIR or ~/.hawkeye/runs (outside the reviewed repo).",
+        })
+      ),
+      runMeta: Type.Optional(
+        Type.Object({
+          runId: Type.Optional(Type.String()),
+          repo: Type.Optional(Type.String()),
+          repoRoot: Type.Optional(Type.String()),
+          pr: Type.Optional(Type.String()),
+          ticket: Type.Optional(Type.String()),
+          base: Type.Optional(Type.String()),
+          head: Type.Optional(Type.String()),
+          mode: Type.Optional(Type.String()),
+          notes: Type.Optional(Type.Array(Type.String())),
+        })
+      ),
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const report = tallyVotes({
@@ -217,9 +246,23 @@ export function registerHawkeyeExtension(pi: ExtensionAPI): void {
         writtenTo = await writeReportToFile(rendered, params.outPath, ctx.cwd);
       }
 
+      let runLogPath: string | undefined;
+      if (params.saveRunLog !== false) {
+        const runLog = buildRunLog({
+          report,
+          findings: params.findings,
+          ballots: params.ballots,
+          meta: params.runMeta,
+        });
+        const markdown = params.format === "json" ? formatMarkdownReport(report) : rendered;
+        const dir = params.runLogDir ? resolve(ctx.cwd, params.runLogDir) : defaultRunLogDir();
+        runLogPath = await writeRunLog(runLog, markdown, dir);
+      }
+
+      const footer = runLogPath ? `\n_Run log: ${runLogPath}/run.json_\n` : "";
       return {
-        content: [{ type: "text", text: rendered }],
-        details: { report, writtenTo },
+        content: [{ type: "text", text: rendered + footer }],
+        details: { report, writtenTo, runLogPath },
       };
     },
   });
