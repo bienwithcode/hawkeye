@@ -1,12 +1,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import type { FinalReviewReport, ResolvedFinding } from "../types.js";
+import type { FinalReviewReport, FindingLocation, RejectedFinding, ResolvedFinding } from "../types.js";
 
-function formatLocation(item: ResolvedFinding): string {
-  const { file, startLine, endLine } = item.finding;
-  if (!file) {
-    return "*(scope-level)*";
-  }
+function formatRange(loc: FindingLocation): string {
+  const { file, startLine, endLine } = loc;
   if (startLine === undefined) {
     return `\`${file}\``;
   }
@@ -16,40 +13,144 @@ function formatLocation(item: ResolvedFinding): string {
   return `\`${file}:${startLine}\``;
 }
 
-function formatFindingSection(title: string, items: ResolvedFinding[]): string {
-  if (items.length === 0) {
-    return "";
+function formatLocation(item: ResolvedFinding | RejectedFinding): string {
+  const { file, startLine, endLine } = item.finding;
+  if (!file) {
+    return "*(scope-level)*";
   }
+  return formatRange({ file, startLine, endLine });
+}
 
-  const lines: string[] = [`## ${title} (${items.length})`, ""];
-  for (const item of items) {
-    const f = item.finding;
-    const support = item.keepVotes + item.downgradeVotes;
-    const badge = item.needsHumanVerification ? " — **[NEEDS HUMAN VERIFICATION]**" : "";
-    lines.push(
-      `### ${f.id}: ${f.title}${badge}`,
-      `- **Location**: ${formatLocation(item)} | **Axis**: \`${f.axis}\` | **Severity**: \`${item.finalSeverity}\` | **Votes**: ${support}/${item.totalVotes}`,
-      `- **Evidence**: ${f.evidence}`,
-      `- **Impact**: ${f.impact}`,
-      `- **Suggested Fix**: ${f.suggestedFix}`,
-      ""
-    );
+function formatAlsoAt(item: ResolvedFinding): string | undefined {
+  const extra = item.finding.additionalLocations ?? [];
+  return extra.length > 0 ? extra.map(formatRange).join(", ") : undefined;
+}
+
+function supportVotes(item: ResolvedFinding): string {
+  return `${item.keepVotes + item.downgradeVotes}/${item.totalVotes}`;
+}
+
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+/** Full detail: used for findings the author must act on. */
+function formatMustFixItem(item: ResolvedFinding): string[] {
+  const f = item.finding;
+  const badge = item.needsHumanVerification ? " — **[NEEDS HUMAN VERIFICATION]**" : "";
+  const lines = [
+    `#### ${f.id}: ${f.title}${badge}`,
+    `- **Location**: ${formatLocation(item)} | **Axis**: \`${f.axis}\` | **Severity**: \`${item.finalSeverity}\` | **Votes**: ${supportVotes(item)}`,
+  ];
+  const alsoAt = formatAlsoAt(item);
+  if (alsoAt) {
+    lines.push(`- **Also at**: ${alsoAt}`);
   }
-  return lines.join("\n");
+  lines.push(
+    `- **Evidence**: ${f.evidence}`,
+    `- **Impact**: ${f.impact}`,
+    `- **Suggested Fix**: ${f.suggestedFix}`,
+    ""
+  );
+  return lines;
+}
+
+/** Compact two-line form: used for non-blocking advisories. */
+function formatAdvisoryItem(item: ResolvedFinding): string[] {
+  const f = item.finding;
+  const alsoAt = formatAlsoAt(item);
+  return [
+    `- **${f.id}** ${formatLocation(item)}${alsoAt ? ` (+ ${alsoAt})` : ""} · \`${f.axis}\` · \`${item.finalSeverity}\` · ${supportVotes(item)} — ${f.title}`,
+    `  - Fix: ${oneLine(f.suggestedFix)}`,
+  ];
+}
+
+function formatVerdict(report: FinalReviewReport, mustFixCount: number, advisoryCount: number): string {
+  if (mustFixCount > 0) {
+    return `**Verdict**: Changes requested — ${mustFixCount} must-fix issue(s) (${report.blocking.length} blocking, ${report.important.length} important), ${advisoryCount} advisory.`;
+  }
+  if (advisoryCount > 0) {
+    return `**Verdict**: No must-fix issues — ${advisoryCount} non-blocking advisory finding(s).`;
+  }
+  return "**Verdict**: No blocking or actionable issues survived cross-model verification.";
+}
+
+function formatStats(report: FinalReviewReport): string {
+  const s = report.stats;
+  const extras = [
+    `${s.rejectedCount} rejected`,
+    `${s.antiMimicryRejectedCount} anti-mimicry vetoed`,
+    `${s.duplicateRejectedCount} duplicates suppressed`,
+  ];
+  if (s.missingBallotCount > 0) {
+    extras.push(`${s.missingBallotCount} missing ballots`);
+  }
+  return `- **Findings**: ${s.candidateCount} candidates → ${s.deduplicatedCount} deduplicated → **${s.survivedCount} survived** (${extras.join(", ")})`;
+}
+
+function formatVotingAudit(report: FinalReviewReport): string[] {
+  if (report.voters.length === 0 && report.rejected.length === 0) {
+    return [];
+  }
+  const lines = [
+    "## Voting Audit",
+    "",
+    "<details>",
+    `<summary>${report.voters.length} voter(s), ${report.rejected.length} rejected finding(s)</summary>`,
+    "",
+  ];
+  if (report.voters.length > 0) {
+    lines.push("| Voter | Model | Keep | Downgrade | Reject | Missing |", "| :--- | :--- | ---: | ---: | ---: | ---: |");
+    for (const v of report.voters) {
+      lines.push(
+        `| ${v.voterId} | ${v.voterModel ?? "*(not recorded)*"} | ${v.keep} | ${v.downgrade} | ${v.reject} | ${v.missing} |`
+      );
+    }
+    lines.push("");
+  }
+  if (report.rejected.length > 0) {
+    lines.push("**Rejected findings**", "");
+    for (const r of report.rejected) {
+      const reason = r.reason === "duplicate" && r.duplicateOf ? `duplicate of ${r.duplicateOf}` : r.reason;
+      lines.push(
+        `- **${r.finding.id}** ${formatLocation(r)} — ${r.finding.title} *(${reason}; ${r.supportVotes}/${r.totalVotes} verified support)*`
+      );
+    }
+    lines.push("");
+  }
+  lines.push("</details>", "");
+  return lines;
 }
 
 export function formatMarkdownReport(report: FinalReviewReport): string {
+  const mustFix = [...report.blocking, ...report.important];
+  const advisoryGroups: Array<[string, ResolvedFinding[]]> = [
+    ["Minor", report.minor],
+    ["Legacy Boundary", report.legacyBoundary],
+    ["Pre-existing (informational)", report.preExisting],
+  ];
+  const advisoryCount = advisoryGroups.reduce((sum, [, items]) => sum + items.length, 0);
+
   const lines: string[] = [
     "# Hawkeye Code Review Report",
     "",
+    formatVerdict(report, mustFix.length, advisoryCount),
+    "",
     `- **Risk Tier**: \`${report.riskTier}\` | **Repo Health**: \`${report.repoHealth}\``,
-    `- **Findings**: ${report.stats.candidateCount} candidates → ${report.stats.deduplicatedCount} deduplicated → **${report.stats.survivedCount} survived** (${report.stats.rejectedCount} rejected, ${report.stats.antiMimicryRejectedCount} anti-mimicry vetoed, ${report.stats.duplicateRejectedCount} duplicates suppressed)`,
+    formatStats(report),
   ];
-
   if (report.intent) {
     lines.push(`- **Intent**: ${report.intent}`);
   }
   lines.push("");
+
+  if (report.warnings.length > 0) {
+    lines.push("## Review Warnings", "");
+    for (const warning of report.warnings) {
+      lines.push(`- ${warning}`);
+    }
+    lines.push("");
+  }
 
   if (report.requirementCoverage && report.requirementCoverage.length > 0) {
     lines.push(
@@ -66,19 +167,38 @@ export function formatMarkdownReport(report: FinalReviewReport): string {
     lines.push("");
   }
 
-  const sections = [
-    formatFindingSection("Blocking Issues", report.blocking),
-    formatFindingSection("Important Issues", report.important),
-    formatFindingSection("Minor Suggestions", report.minor),
-    formatFindingSection("Legacy Boundary Advisories (Non-Blocking)", report.legacyBoundary),
-    formatFindingSection("Pre-Existing Observations (Informational)", report.preExisting),
-  ].filter(Boolean);
-
-  if (sections.length === 0) {
-    lines.push("## Verdict", "", "No blocking or actionable issues survived cross-model verification.", "");
-  } else {
-    lines.push(...sections);
+  if (mustFix.length > 0) {
+    lines.push(`## Must Fix (${mustFix.length})`, "");
+    if (report.blocking.length > 0) {
+      lines.push(`### Blocking (${report.blocking.length})`, "");
+      report.blocking.forEach((item) => lines.push(...formatMustFixItem(item)));
+    }
+    if (report.important.length > 0) {
+      lines.push(`### Important (${report.important.length})`, "");
+      report.important.forEach((item) => lines.push(...formatMustFixItem(item)));
+    }
   }
+
+  if (advisoryCount > 0) {
+    lines.push(
+      `## Advisory (${advisoryCount}, non-blocking)`,
+      "",
+      "<details>",
+      `<summary>Show ${advisoryCount} advisory finding(s)</summary>`,
+      ""
+    );
+    for (const [title, items] of advisoryGroups) {
+      if (items.length === 0) {
+        continue;
+      }
+      lines.push(`**${title} (${items.length})**`, "");
+      items.forEach((item) => lines.push(...formatAdvisoryItem(item)));
+      lines.push("");
+    }
+    lines.push("</details>", "");
+  }
+
+  lines.push(...formatVotingAudit(report));
 
   return lines.join("\n").trimEnd() + "\n";
 }

@@ -95,4 +95,73 @@ describe("report formatter", () => {
     const json = formatJsonReport(SAMPLE_REPORT);
     expect(JSON.parse(json)).toEqual(SAMPLE_REPORT);
   });
+
+  it("puts blocking/important under Must Fix with full detail and collapses advisories", () => {
+    const base = SAMPLE_REPORT.blocking[0];
+    const advisory = (id: string, title: string) => ({
+      ...base,
+      finding: {
+        ...base.finding,
+        id,
+        title,
+        severity: "low" as const,
+        suggestedFix: "Rename the helper\n  to match its behavior",
+        evidence: "ADVISORY-EVIDENCE-SHOULD-NOT-RENDER",
+      },
+      finalSeverity: "low" as const,
+      needsHumanVerification: false,
+    });
+    const md = formatMarkdownReport({
+      ...SAMPLE_REPORT,
+      blocking: [],
+      important: [
+        {
+          ...base,
+          finding: {
+            ...base.finding,
+            id: "F-2",
+            severity: "medium",
+            additionalLocations: [{ file: "src/redeem.ts", startLine: 40, endLine: 44 }],
+          },
+          finalSeverity: "medium",
+          needsHumanVerification: false,
+        },
+      ],
+      minor: [advisory("F-3", "Helper name hides a side effect")],
+      legacyBoundary: [{ ...advisory("F-4", "New logic grows the legacy module"), finalOrigin: "legacy-boundary" }],
+      rejected: [
+        {
+          finding: { ...base.finding, id: "F-5", title: "Unverified race" },
+          reason: "quorum",
+          supportVotes: 1,
+          totalVotes: 3,
+          ballots: [],
+          missingVoterIds: ["v3"],
+        },
+      ],
+      warnings: ["1 ballot(s) missing across 1 finding(s) and were counted as reject."],
+    });
+
+    expect(md).toContain("**Verdict**: Changes requested — 1 must-fix issue(s) (0 blocking, 1 important), 2 advisory.");
+    expect(md).toContain("## Review Warnings");
+    expect(md).toContain("## Must Fix (1)");
+    expect(md).toContain("### Important (1)");
+    expect(md).toContain("- **Also at**: `src/redeem.ts:40-44`");
+    expect(md).toContain("## Advisory (2, non-blocking)");
+    expect(md).toContain("<summary>Show 2 advisory finding(s)</summary>");
+    expect(md).toContain("- **F-3** `src/coupon.ts:22-28` · `security-performance` · `low` · 1/3 — Helper name hides a side effect");
+    expect(md).toContain("  - Fix: Rename the helper to match its behavior");
+    expect(md).toContain("**Legacy Boundary (1)**");
+    expect(md).not.toContain("ADVISORY-EVIDENCE-SHOULD-NOT-RENDER");
+    expect(md).toContain("| v1 | model-a | 1 | 0 | 0 | 0 |");
+    expect(md).toContain("*(quorum; 1/3 verified support)*");
+    expect(md.indexOf("## Must Fix")).toBeLessThan(md.indexOf("## Advisory"));
+  });
+
+  it("renders a clean verdict when nothing survives", () => {
+    const md = formatMarkdownReport({ ...SAMPLE_REPORT, blocking: [], voters: [], rejected: [] });
+    expect(md).toContain("**Verdict**: No blocking or actionable issues survived cross-model verification.");
+    expect(md).not.toContain("## Must Fix");
+    expect(md).not.toContain("## Advisory");
+  });
 });

@@ -83,6 +83,17 @@ Run `/hawkeye-review` inside any target repository in Pi:
 
 ---
 
+## Report Layout
+
+1. **Verdict** — `Changes requested` when any must-fix issue survives, otherwise a clean or advisory-only verdict.
+2. **Review Warnings** — missing ballots, unrecorded voter models, low model diversity, or a suspicious 100% survival rate.
+3. **Requirement Traceability Matrix** — when a ticket, PR description or intent was supplied.
+4. **Must Fix** — `Blocking` (high/critical) and `Important` (medium) findings with full evidence, impact and fix.
+5. **Advisory** — minor, legacy-boundary and pre-existing findings as one-line entries, collapsed by default.
+6. **Voting Audit** — per-voter verdict counts and the list of rejected findings with their reason, collapsed by default.
+
+---
+
 ## Run Logs (Audit Trail)
 
 Every review writes an audit log **outside the reviewed repository**:

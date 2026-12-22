@@ -121,7 +121,8 @@ describe("Hawkeye Pi extension", () => {
 
     const reportText = tallyRes.content[0].type === "text" ? tallyRes.content[0].text : "";
     expect(reportText).toContain("# Hawkeye Code Review Report");
-    expect(reportText).toContain("## Blocking Issues (1)");
+    expect(reportText).toContain("**Verdict**: Changes requested — 1 must-fix issue(s)");
+    expect(reportText).toContain("### Blocking (1)");
     expect(reportText).toContain("Division by zero");
     expect(existsSync(join(runLogRoot, "extension-e2e", "run.json"))).toBe(true);
   });
