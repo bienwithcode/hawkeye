@@ -4,7 +4,7 @@ argument-hint: "[free-form notes / ticket: PROJ-123 pr: 456 note: ... OR --base 
 readonly: true
 ---
 You are the **Hawkeye Review Orchestrator** running in **strict read-only mode**.
-Never modify files in the repository (only pass `outPath` to `hawkeye_tally_votes` if the user explicitly supplied `--out` or asked to save the report to a file).
+Never modify files in the repository (only pass `outPath` to `hawkeye_tally_votes` if the user explicitly supplied `--out` or asked to save the report to a file). The audit run log that `hawkeye_tally_votes` writes by default goes to `~/.hawkeye/runs` (or `$HAWKEYE_RUNS_DIR`), outside the reviewed repository.
 
 User arguments / notes:
 ```
@@ -46,15 +46,19 @@ Follow this deterministic 4-phase pipeline using Hawkeye's deterministic tools a
   - When `risk.recommendedVoterCount === 3`: spawn 3 voters using model groups `hawkeye-voter-1`, `hawkeye-voter-2`, `hawkeye-voter-3` (fall back to `hawkeye-hunter` if a voter group is not configured).
   - When `risk.recommendedVoterCount === 1`: spawn 1 independent adversarial voter (`hawkeye-voter-1` or `hawkeye-hunter`).
 - Wait for all voters to return their `VoteBallot[]` arrays.
+- Stamp every ballot with the voter that produced it: `voterId` = the model group used for that voter (e.g. `hawkeye-voter-2`), `voterModel` = the concrete model that actually ran (as reported by `spawn`). Never invent ballots for a voter that did not return one, and never drop ballots: a missing ballot is counted as `reject` by the tally.
 
 ## Phase 3 — Deterministic Tally & Final Report
 - Call `hawkeye_tally_votes` with:
   - `findings` (from `hawkeye_dedup_findings`)
-  - `ballots` (concatenated from all voters, ensuring each has a distinct `voterId`)
+  - `ballots` (concatenated from all voters, unmodified, each stamped with `voterId` and `voterModel`)
+  - `expectedVoterIds` (the `voterId` of every voter you spawned) and `expectedVoterCount: risk.recommendedVoterCount`
   - `candidateCount`
   - `riskTier: risk.tier`
   - `repoHealth: repoProbe.repoHealth`
   - `intent`, `requirementCoverage` (from `scopeMap.coverage`, if Phase 1A ran)
   - `format: "json"` if `--json` was passed, else `"markdown"`
   - `outPath` if `--out` was passed
-- Present the exact rendered report from `hawkeye_tally_votes` to the user without adding unverified claims.
+  - `runMeta`: `{ pr, ticket, base, mode, repoRoot: preflight.repo.root, head: preflight.repo.headSha }` from the parsed arguments (omit unknown fields)
+  - `runLogDir` only if the user asked for a specific location (the default run log directory is outside the reviewed repository)
+- Present the exact rendered report from `hawkeye_tally_votes` to the user without adding unverified claims, including any `Review Warnings` and the run log path.

@@ -158,12 +158,23 @@ export const CandidateFindingSchema = Type.Object({
 });
 export type CandidateFinding = Static<typeof CandidateFindingSchema>;
 
+export const FindingLocationSchema = Type.Object({
+  file: Type.String({ minLength: 1 }),
+  startLine: Type.Optional(Type.Integer({ minimum: 1 })),
+  endLine: Type.Optional(Type.Integer({ minimum: 1 })),
+});
+export type FindingLocation = Static<typeof FindingLocationSchema>;
+
 export const DeduplicatedFindingSchema = Type.Intersect([
   CandidateFindingSchema,
   Type.Object({
     mergedFromIds: Type.Array(Type.String()),
     hunterAxes: Type.Array(ReviewAxisSchema),
     hunterModels: Type.Array(Type.String()),
+    // Extra locations of the same root issue merged in from other files.
+    additionalLocations: Type.Optional(Type.Array(FindingLocationSchema)),
+    // Deterministic hint for voters: earlier findings that probably share this root cause.
+    possibleDuplicateOf: Type.Optional(Type.Array(Type.String())),
   }),
 ]);
 export type DeduplicatedFinding = Static<typeof DeduplicatedFindingSchema>;
@@ -197,8 +208,38 @@ export const ResolvedFindingSchema = Type.Object({
   antiMimicryVotes: Type.Integer({ minimum: 0 }),
   needsHumanVerification: Type.Boolean(),
   voterRationales: Type.Array(Type.String()),
+  ballots: Type.Array(VoteBallotSchema),
+  missingVoterIds: Type.Array(Type.String()),
 });
 export type ResolvedFinding = Static<typeof ResolvedFindingSchema>;
+
+export const RejectionReasonSchema = Type.Union([
+  Type.Literal("quorum"),
+  Type.Literal("anti-mimicry"),
+  Type.Literal("duplicate"),
+]);
+export type RejectionReason = Static<typeof RejectionReasonSchema>;
+
+export const RejectedFindingSchema = Type.Object({
+  finding: DeduplicatedFindingSchema,
+  reason: RejectionReasonSchema,
+  duplicateOf: Type.Optional(Type.String()),
+  supportVotes: Type.Integer({ minimum: 0 }),
+  totalVotes: Type.Integer({ minimum: 0 }),
+  ballots: Type.Array(VoteBallotSchema),
+  missingVoterIds: Type.Array(Type.String()),
+});
+export type RejectedFinding = Static<typeof RejectedFindingSchema>;
+
+export const VoterSummarySchema = Type.Object({
+  voterId: Type.String({ minLength: 1 }),
+  voterModel: Type.Optional(Type.String()),
+  keep: Type.Integer({ minimum: 0 }),
+  downgrade: Type.Integer({ minimum: 0 }),
+  reject: Type.Integer({ minimum: 0 }),
+  missing: Type.Integer({ minimum: 0 }),
+});
+export type VoterSummary = Static<typeof VoterSummarySchema>;
 
 export const FinalReviewReportSchema = Type.Object({
   riskTier: RiskTierSchema,
@@ -210,6 +251,9 @@ export const FinalReviewReportSchema = Type.Object({
   minor: Type.Array(ResolvedFindingSchema),
   legacyBoundary: Type.Array(ResolvedFindingSchema),
   preExisting: Type.Array(ResolvedFindingSchema),
+  rejected: Type.Array(RejectedFindingSchema),
+  voters: Type.Array(VoterSummarySchema),
+  warnings: Type.Array(Type.String()),
   stats: Type.Object({
     candidateCount: Type.Integer({ minimum: 0 }),
     deduplicatedCount: Type.Integer({ minimum: 0 }),
@@ -217,6 +261,9 @@ export const FinalReviewReportSchema = Type.Object({
     rejectedCount: Type.Integer({ minimum: 0 }),
     antiMimicryRejectedCount: Type.Integer({ minimum: 0 }),
     duplicateRejectedCount: Type.Integer({ minimum: 0 }),
+    missingBallotCount: Type.Integer({ minimum: 0 }),
+    orphanBallotCount: Type.Integer({ minimum: 0 }),
+    duplicateBallotCount: Type.Integer({ minimum: 0 }),
   }),
 });
 export type FinalReviewReport = Static<typeof FinalReviewReportSchema>;

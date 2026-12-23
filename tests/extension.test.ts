@@ -1,4 +1,7 @@
 import type { ExtensionAPI, ToolDefinition } from "@earendil-works/pi-coding-agent";
+import { existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import registerHawkeyeExtension from "../extensions/hawkeye/index.js";
 
@@ -81,6 +84,7 @@ describe("Hawkeye Pi extension", () => {
     };
     expect(dedupPayload.findings).toHaveLength(1);
 
+    const runLogRoot = mkdtempSync(join(tmpdir(), "hawkeye-ext-"));
     const tallyRes = await tallyTool.execute(
       "call-3",
       {
@@ -106,6 +110,9 @@ describe("Hawkeye Pi extension", () => {
         candidateCount: dedupPayload.candidateCount,
         riskTier: "medium",
         repoHealth: "clean",
+        expectedVoterIds: ["voter-1", "voter-2"],
+        runLogDir: runLogRoot,
+        runMeta: { runId: "extension-e2e" },
       },
       undefined,
       undefined,
@@ -114,7 +121,9 @@ describe("Hawkeye Pi extension", () => {
 
     const reportText = tallyRes.content[0].type === "text" ? tallyRes.content[0].text : "";
     expect(reportText).toContain("# Hawkeye Code Review Report");
-    expect(reportText).toContain("## Blocking Issues (1)");
+    expect(reportText).toContain("**Verdict**: Changes requested — 1 must-fix issue(s)");
+    expect(reportText).toContain("### Blocking (1)");
     expect(reportText).toContain("Division by zero");
+    expect(existsSync(join(runLogRoot, "extension-e2e", "run.json"))).toBe(true);
   });
 });

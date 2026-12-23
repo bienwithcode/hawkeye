@@ -208,3 +208,29 @@ export async function extractGitDiff(options: DiffOptions): Promise<ExtractedDif
     diffCommandArgs: args,
   };
 }
+
+export interface RepoInfo {
+  root?: string;
+  headSha?: string;
+  branch?: string;
+}
+
+async function gitOutput(cwd: string, args: string[]): Promise<string | undefined> {
+  try {
+    const { stdout } = await execFileAsync("git", args, { cwd });
+    const value = stdout.trim();
+    return value || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Best-effort repository identity for run logs; never throws. */
+export async function readRepoInfo(cwd: string): Promise<RepoInfo> {
+  const [root, headSha, branch] = await Promise.all([
+    gitOutput(cwd, ["rev-parse", "--show-toplevel"]),
+    gitOutput(cwd, ["rev-parse", "HEAD"]),
+    gitOutput(cwd, ["rev-parse", "--abbrev-ref", "HEAD"]),
+  ]);
+  return { root, headSha, branch };
+}

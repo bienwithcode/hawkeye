@@ -22,7 +22,7 @@ Your job is to inspect the repository quickly and produce a **factual, objective
    - `clean`: Clear separation of concerns, consistent boundaries, active test suite.
    - `mixed`: Reasonable core structure with localized legacy debt or inconsistent modules.
    - `legacy-degraded`: Severe structural debt (e.g., God files, missing layers, tight coupling, no/minimal automated tests, pervasive anti-patterns).
-4. Record `knownLegacyConstraints` — factual constraints that new code may be forced to interface with (e.g., *"Legacy OrderService exposes a global singleton DB handle"*, *"No unit test harness exists for PHP 5 legacy module"*).
+4. Record `knownLegacyConstraints` — factual constraints that new code may be forced to interface with (e.g., *"Legacy OrderService exposes a global singleton DB handle"*, *"No unit test harness exists for the legacy billing module"*).
 5. Distinguish **neutral conventions** (formatting, naming casing, standard logger) from **anti-patterns** so downstream hunters never enforce bad patterns.
 
 ## Output Contract
