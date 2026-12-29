@@ -39,8 +39,6 @@ Install `pi-schematic` and Hawkeye:
 pi install npm:@chunkhound/pi-schematic && pi install git:github.com/bienwithcode/hawkeye
 ```
 
-Skip the first command if `pi-schematic` is already installed. Then restart Pi and set up the [model groups](#model-group-configuration-pi-schematic).
-
 **Update** to the latest version:
 
 ```bash
