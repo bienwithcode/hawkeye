@@ -1,6 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import type { FinalReviewReport, FindingLocation, RejectedFinding, ResolvedFinding } from "../types.js";
+import type { FinalReviewReport, FindingLocation, RejectedFinding, ResolvedFinding, Severity } from "../types.js";
+
+const SEVERITY_RANK: Record<Severity, number> = { low: 0, medium: 1, high: 2, critical: 3 };
 
 function formatRange(loc: FindingLocation): string {
   const { file, startLine, endLine } = loc;
@@ -34,13 +36,29 @@ function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
-/** Full detail: used for findings the author must act on. */
-function formatMustFixItem(item: ResolvedFinding): string[] {
+/** Higher of the hunter's original severity and the severity left after voting. */
+function peakSeverityRank(item: ResolvedFinding): number {
+  return Math.max(SEVERITY_RANK[item.finding.severity], SEVERITY_RANK[item.finalSeverity]);
+}
+
+function isSevere(item: ResolvedFinding): boolean {
+  return peakSeverityRank(item) >= SEVERITY_RANK.high;
+}
+
+function formatSeverityChange(item: ResolvedFinding): string {
+  const original = item.finding.severity;
+  return original === item.finalSeverity
+    ? `\`${original}\``
+    : `\`${original}\` → \`${item.finalSeverity}\` (adjusted by voters)`;
+}
+
+/** Full detail: used for must-fix findings and severe pre-existing issues. */
+function formatDetailedItem(item: ResolvedFinding, severity = `\`${item.finalSeverity}\``): string[] {
   const f = item.finding;
   const badge = item.needsHumanVerification ? " — **[NEEDS HUMAN VERIFICATION]**" : "";
   const lines = [
     `#### ${f.id}: ${f.title}${badge}`,
-    `- **Location**: ${formatLocation(item)} | **Axis**: \`${f.axis}\` | **Severity**: \`${item.finalSeverity}\` | **Votes**: ${supportVotes(item)}`,
+    `- **Location**: ${formatLocation(item)} | **Axis**: \`${f.axis}\` | **Severity**: ${severity} | **Votes**: ${supportVotes(item)}`,
   ];
   const alsoAt = formatAlsoAt(item);
   if (alsoAt) {
@@ -65,12 +83,24 @@ function formatAdvisoryItem(item: ResolvedFinding): string[] {
   ];
 }
 
-function formatVerdict(report: FinalReviewReport, mustFixCount: number, advisoryCount: number): string {
+function formatVerdict(
+  report: FinalReviewReport,
+  mustFixCount: number,
+  severeLegacyCount: number,
+  advisoryCount: number
+): string {
+  const severeNote =
+    severeLegacyCount > 0
+      ? ` ${severeLegacyCount} severe pre-existing issue(s) need separate follow-up (not blocking this PR).`
+      : "";
   if (mustFixCount > 0) {
-    return `**Verdict**: Changes requested — ${mustFixCount} must-fix issue(s) (${report.blocking.length} blocking, ${report.important.length} important), ${advisoryCount} advisory.`;
+    return `**Verdict**: Changes requested — ${mustFixCount} must-fix issue(s) (${report.blocking.length} blocking, ${report.important.length} important), ${advisoryCount} advisory.${severeNote}`;
   }
   if (advisoryCount > 0) {
-    return `**Verdict**: No must-fix issues — ${advisoryCount} non-blocking advisory finding(s).`;
+    return `**Verdict**: No must-fix issues — ${advisoryCount} non-blocking advisory finding(s).${severeNote}`;
+  }
+  if (severeLegacyCount > 0) {
+    return `**Verdict**: No must-fix issues.${severeNote}`;
   }
   return "**Verdict**: No blocking or actionable issues survived cross-model verification.";
 }
@@ -124,17 +154,21 @@ function formatVotingAudit(report: FinalReviewReport): string[] {
 
 export function formatMarkdownReport(report: FinalReviewReport): string {
   const mustFix = [...report.blocking, ...report.important];
+  // Legacy findings never block, but severe ones must not be buried in the collapsed Advisory section.
+  const severeLegacy = [...report.legacyBoundary, ...report.preExisting]
+    .filter(isSevere)
+    .sort((a, b) => peakSeverityRank(b) - peakSeverityRank(a));
   const advisoryGroups: Array<[string, ResolvedFinding[]]> = [
     ["Minor", report.minor],
-    ["Legacy Boundary", report.legacyBoundary],
-    ["Pre-existing (informational)", report.preExisting],
+    ["Legacy Boundary", report.legacyBoundary.filter((item) => !isSevere(item))],
+    ["Pre-existing (informational)", report.preExisting.filter((item) => !isSevere(item))],
   ];
   const advisoryCount = advisoryGroups.reduce((sum, [, items]) => sum + items.length, 0);
 
   const lines: string[] = [
     "# Hawkeye Code Review Report",
     "",
-    formatVerdict(report, mustFix.length, advisoryCount),
+    formatVerdict(report, mustFix.length, severeLegacy.length, advisoryCount),
     "",
     `- **Risk Tier**: \`${report.riskTier}\` | **Repo Health**: \`${report.repoHealth}\``,
     formatStats(report),
@@ -171,12 +205,17 @@ export function formatMarkdownReport(report: FinalReviewReport): string {
     lines.push(`## Must Fix (${mustFix.length})`, "");
     if (report.blocking.length > 0) {
       lines.push(`### Blocking (${report.blocking.length})`, "");
-      report.blocking.forEach((item) => lines.push(...formatMustFixItem(item)));
+      report.blocking.forEach((item) => lines.push(...formatDetailedItem(item)));
     }
     if (report.important.length > 0) {
       lines.push(`### Important (${report.important.length})`, "");
-      report.important.forEach((item) => lines.push(...formatMustFixItem(item)));
+      report.important.forEach((item) => lines.push(...formatDetailedItem(item)));
     }
+  }
+
+  if (severeLegacy.length > 0) {
+    lines.push(`## Severe Pre-existing Issues (${severeLegacy.length}, not blocking this PR)`, "");
+    severeLegacy.forEach((item) => lines.push(...formatDetailedItem(item, formatSeverityChange(item))));
   }
 
   if (advisoryCount > 0) {

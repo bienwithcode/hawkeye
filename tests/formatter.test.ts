@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatJsonReport, formatMarkdownReport } from "../extensions/hawkeye/report/formatter.js";
-import type { FinalReviewReport } from "../extensions/hawkeye/types.js";
+import type { FinalReviewReport, ResolvedFinding, Severity } from "../extensions/hawkeye/types.js";
 
 const SAMPLE_REPORT: FinalReviewReport = {
   riskTier: "high",
@@ -163,5 +163,75 @@ describe("report formatter", () => {
     expect(md).toContain("**Verdict**: No blocking or actionable issues survived cross-model verification.");
     expect(md).not.toContain("## Must Fix");
     expect(md).not.toContain("## Advisory");
+  });
+
+  describe("severe pre-existing issues", () => {
+    const legacy = (
+      id: string,
+      original: Severity,
+      final: Severity,
+      origin: "legacy-boundary" | "pre-existing" = "legacy-boundary"
+    ): ResolvedFinding => {
+      const base = SAMPLE_REPORT.blocking[0];
+      return {
+        ...base,
+        finding: {
+          ...base.finding,
+          id,
+          file: "src/storage/archive.ts",
+          severity: original,
+          origin,
+          title: `Archive cleanup issue ${id}`,
+          evidence: `evidence-${id}`,
+          impact: `impact-${id}`,
+        },
+        finalSeverity: final,
+        finalOrigin: origin,
+        keepVotes: 1,
+        downgradeVotes: 2,
+        rejectVotes: 0,
+        needsHumanVerification: false,
+      };
+    };
+    const clean: FinalReviewReport = { ...SAMPLE_REPORT, blocking: [], voters: [] };
+
+    it("shows a downgraded critical legacy finding in full without blocking the PR", () => {
+      const md = formatMarkdownReport({ ...clean, legacyBoundary: [legacy("F-7", "critical", "medium")] });
+
+      expect(md).toContain(
+        "**Verdict**: No must-fix issues. 1 severe pre-existing issue(s) need separate follow-up (not blocking this PR)."
+      );
+      expect(md).toContain("## Severe Pre-existing Issues (1, not blocking this PR)");
+      expect(md).toContain("**Severity**: `critical` → `medium` (adjusted by voters)");
+      expect(md).toContain("- **Evidence**: evidence-F-7");
+      expect(md).toContain("- **Impact**: impact-F-7");
+      expect(md).not.toContain("## Must Fix");
+      expect(md).not.toContain("## Advisory");
+      expect(md).not.toContain("<details>");
+    });
+
+    it("selects on original or final severity and leaves the rest in Advisory", () => {
+      const md = formatMarkdownReport({
+        ...clean,
+        blocking: SAMPLE_REPORT.blocking,
+        legacyBoundary: [legacy("F-7", "medium", "medium"), legacy("F-8", "high", "low")],
+        preExisting: [legacy("F-9", "medium", "high", "pre-existing"), legacy("F-11", "critical", "critical", "pre-existing")],
+      });
+      const mustFix = md.indexOf("## Must Fix (1)");
+      const severe = md.indexOf("## Severe Pre-existing Issues (3, not blocking this PR)");
+      const advisory = md.indexOf("## Advisory (1, non-blocking)");
+
+      expect(md).toContain(
+        "Changes requested — 1 must-fix issue(s) (1 blocking, 0 important), 1 advisory. 3 severe pre-existing issue(s)"
+      );
+      expect(mustFix).toBeGreaterThan(-1);
+      expect(severe).toBeGreaterThan(mustFix);
+      expect(advisory).toBeGreaterThan(severe);
+      // Most severe first, by the higher of the original and final severity.
+      const section = md.slice(severe, advisory);
+      expect([...section.matchAll(/^#### (F-\d+)/gm)].map((m) => m[1])).toEqual(["F-11", "F-8", "F-9"]);
+      expect(md.slice(advisory)).toContain("- **F-7** ");
+      expect(md.slice(advisory)).not.toContain("- **F-8** ");
+    });
   });
 });
