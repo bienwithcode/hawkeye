@@ -11,20 +11,22 @@ User arguments / notes:
 $@
 ```
 
-Follow this deterministic 4-phase pipeline using Hawkeye's deterministic tools and `pi-schematic`'s `spawn` and `notebook` tools:
+Follow this deterministic 4-phase pipeline using Hawkeye's deterministic tools and `pi-schematic`'s `spawn` and `notebook` tools.
+
+**Parallel Execution Rule**: Never call `notebook_write` (or `handoff`) in the same turn as parallel `spawn` calls. Because `notebook_write` executes sequentially, mixing it into a turn forces every `spawn` in that turn to execute sequentially as well. Always complete `notebook_write` in its own turn first, then issue a separate turn containing **only** the parallel `spawn` calls.
 
 ## Phase 0 — Deterministic Preflight, Context Ingestion & Repo Probe
 1. Extract parameters flexibly from the user input above — accept **either** CLI flags (`--base`, `--staged`, `--range`, `--ticket`, `--pr`, `--intent`, `--mode`, `--json`, `--out`) **or** natural / key-value text (e.g., `ticket: PROJ-123`, `pr: 456`, `base: main`, `note: focus on concurrency / ignore migration`). Treat any free-form `note:` or extra instructions as `intent` and pass them to the Scope Gate and relevant hunters.
 2. Call `hawkeye_preflight` with the diff/mode flags. If `summary.fileCount === 0`, inform the user there are no reviewable changes and stop.
 3. If `--ticket`, `--pr`, or `--intent` was supplied, call `hawkeye_load_context`.
-4. Load `scout` prompt via `hawkeye_get_prompt({ name: "scout" })` and `spawn` a read-only child using model group `hawkeye-scout` with `preflight.summary.touchedFiles` and `preflight.frontend` to produce `RepoProbe` (including `frontendBaseline` whenever `preflight.frontend.hasFrontendChanges === true` or Scout observes UI markup/styles in touched files).
-5. If `hawkeye_load_context` returned a ticket with comments (`hasComments === true`), load `requirements-normalizer` via `hawkeye_get_prompt` and `spawn` a read-only child (`hawkeye-scout`) to produce the normalized `RequirementContext` (respecting chronological comment precedence).
-6. Record `RepoProbe` and `RequirementContext` (if present) in the `notebook` so all downstream agents share the same canonical baseline.
+4. Load `scout` prompt via `hawkeye_get_prompt({ name: "scout" })` (and `requirements-normalizer` if `hawkeye_load_context` returned `hasComments === true`).
+5. Spawn `scout` (using `hawkeye-scout` with `preflight.summary.touchedFiles` and `preflight.frontend` to produce `RepoProbe`, including `frontendBaseline` whenever `preflight.frontend.hasFrontendChanges === true` or Scout observes UI markup/styles in touched files) — and if `hasComments === true`, spawn `requirements-normalizer` (`hawkeye-scout`) **in parallel** in the same turn to produce the normalized `RequirementContext` (respecting chronological comment precedence).
+6. In the next turn (separate from any `spawn` calls), record `RepoProbe` and `RequirementContext` (if present) in the `notebook` so all downstream agents share the same canonical baseline.
 
 ## Phase 1A — Upstream Scope & Spec Gate (Conditional)
 - Run ONLY if `--ticket`, `--pr`, or `--intent` was supplied. Otherwise skip directly to Phase 1B.
 - Load `scope-gate` via `hawkeye_get_prompt` and `spawn` a read-only child (`hawkeye-hunter`) with `RepoProbe`, `RequirementContext`, and `rawDiff`.
-- Save the returned `scopeMap` to the `notebook` and keep its `findings`.
+- Save the returned `scopeMap` to the `notebook` in its own turn (do **not** batch `notebook_write` with Phase 1B `spawn` calls) and keep its `findings`.
 - If `scopeMap.failFastRecommended === true`, stop and present the scope/spec drift findings to the user immediately with `scopeMap.failFastReason` before spending tokens on Phase 1B.
 
 ## Phase 1B — Parallel Code Hunters
