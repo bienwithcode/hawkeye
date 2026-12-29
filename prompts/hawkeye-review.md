@@ -17,7 +17,7 @@ Follow this deterministic 4-phase pipeline using Hawkeye's deterministic tools a
 
 ## Phase 0 — Deterministic Preflight, Context Ingestion & Repo Probe
 1. Extract parameters flexibly from the user input above — accept **either** CLI flags (`--base`, `--staged`, `--range`, `--ticket`, `--pr`, `--intent`, `--mode`, `--json`, `--out`) **or** natural / key-value text (e.g., `ticket: PROJ-123`, `pr: 456`, `base: main`, `note: focus on concurrency / ignore migration`). Treat any free-form `note:` or extra instructions as `intent` and pass them to the Scope Gate and relevant hunters.
-2. Call `hawkeye_preflight` with the diff/mode flags. If `summary.fileCount === 0`, inform the user there are no reviewable changes and stop.
+2. Call `hawkeye_preflight` with the diff/mode flags. If it fails because `@chunkhound/pi-schematic` is missing, show the user the error with its install command and stop; never continue the review without `spawn`. If `summary.fileCount === 0`, inform the user there are no reviewable changes and stop.
 3. If `--ticket`, `--pr`, or `--intent` was supplied, call `hawkeye_load_context`.
 4. Load `scout` prompt via `hawkeye_get_prompt({ name: "scout" })` (and `requirements-normalizer` if `hawkeye_load_context` returned `hasComments === true`).
 5. Spawn `scout` (using `hawkeye-scout` with `preflight.summary.touchedFiles` and `preflight.frontend` to produce `RepoProbe`, including `frontendBaseline` whenever `preflight.frontend.hasFrontendChanges === true` or Scout observes UI markup/styles in touched files) — and if `hasComments === true`, spawn `requirements-normalizer` (`hawkeye-scout`) **in parallel** in the same turn to produce the normalized `RequirementContext` (respecting chronological comment precedence).

@@ -41,6 +41,21 @@ const SPECIALIST_PROMPTS = [
   "voter",
 ] as const;
 
+// Tools the review workflow needs from @chunkhound/pi-schematic.
+const REQUIRED_SCHEMATIC_TOOLS = ["spawn", "notebook_write"] as const;
+
+/** Fail before any review work starts when pi-schematic is not loaded. */
+function assertPiSchematicLoaded(pi: ExtensionAPI): void {
+  const available = new Set(pi.getAllTools().map((tool) => tool.name));
+  const missing = REQUIRED_SCHEMATIC_TOOLS.filter((name) => !available.has(name));
+  if (missing.length > 0) {
+    throw new Error(
+      `Hawkeye requires @chunkhound/pi-schematic, but these tools are not available: ${missing.join(", ")}. ` +
+        "Install it with `pi install npm:@chunkhound/pi-schematic`, then restart Pi or run /reload."
+    );
+  }
+}
+
 export function registerHawkeyeExtension(pi: ExtensionAPI): void {
   pi.registerTool({
     name: "hawkeye_get_prompt",
@@ -76,6 +91,7 @@ export function registerHawkeyeExtension(pi: ExtensionAPI): void {
       mode: Type.Optional(ReviewModeSchema),
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      assertPiSchematicLoaded(pi);
       const [diff, repo] = await Promise.all([
         extractGitDiff({
           cwd: ctx.cwd,

@@ -5,11 +5,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import registerHawkeyeExtension from "../extensions/hawkeye/index.js";
 
-function createMockPiApi() {
+function createMockPiApi(otherTools: string[] = []) {
   const tools = new Map<string, ToolDefinition>();
   const api = {
     registerTool(tool: ToolDefinition) {
       tools.set(tool.name, tool);
+    },
+    getAllTools() {
+      return [...tools.keys(), ...otherTools].map((name) => ({ name }));
     },
   } as unknown as ExtensionAPI;
   return { api, tools };
@@ -56,6 +59,25 @@ describe("Hawkeye Pi extension", () => {
     const feText = feResult.content[0].type === "text" ? feResult.content[0].text : "";
     expect(feText).toContain("Frontend & UI Hunter");
     expect(feText).toContain("frontend-ui");
+  });
+
+  it("stops preflight with the install command when pi-schematic is missing", async () => {
+    const { api, tools } = createMockPiApi(["notebook_write"]);
+    registerHawkeyeExtension(api);
+
+    await expect(
+      tools.get("hawkeye_preflight")!.execute("call-pf", {}, undefined, undefined, { cwd: process.cwd() } as never)
+    ).rejects.toThrow(/not available: spawn\..*pi install npm:@chunkhound\/pi-schematic/);
+  });
+
+  it("runs preflight when pi-schematic tools are available", async () => {
+    const { api, tools } = createMockPiApi(["spawn", "notebook_write"]);
+    registerHawkeyeExtension(api);
+
+    const result = await tools
+      .get("hawkeye_preflight")!
+      .execute("call-pf", { range: "HEAD..HEAD" }, undefined, undefined, { cwd: process.cwd() } as never);
+    expect((result.details as { summary: { fileCount: number } }).summary.fileCount).toBe(0);
   });
 
   it("runs dedup -> tally end-to-end through registered extension tools", async () => {
