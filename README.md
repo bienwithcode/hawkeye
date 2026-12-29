@@ -15,10 +15,7 @@ It combines:
 ### Required
 - **Node.js** `>= 22.19.0`
 - **Pi CLI** `>= 1.8.0`
-- **`@chunkhound/pi-schematic`** installed in Pi:
-  ```bash
-  pi install npm:@chunkhound/pi-schematic
-  ```
+- **`@chunkhound/pi-schematic`** installed in Pi (see [Installation](#installation)). It is not installed automatically with Hawkeye.
 - **`git`** available in `PATH`
 
 ### Optional (for Ticket & PR Compliance Gate)
@@ -36,11 +33,27 @@ It combines:
 
 ## Installation
 
-Install Hawkeye locally from this repository:
+Install `pi-schematic` and Hawkeye:
 
 ```bash
-pi install /path/to/hawkeye/src
+pi install npm:@chunkhound/pi-schematic && pi install git:github.com/bienwithcode/hawkeye
 ```
+
+Skip the first command if `pi-schematic` is already installed. Then restart Pi and set up the [model groups](#model-group-configuration-pi-schematic).
+
+**Update** to the latest version:
+
+```bash
+pi update --extensions
+```
+
+**Pin** a specific release. A pinned install does not move to newer versions until you install another tag:
+
+```bash
+pi install git:github.com/bienwithcode/hawkeye@v1.0.0
+```
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
 ---
 
@@ -116,4 +129,10 @@ Every review writes an audit log **outside the reviewed repository**:
 npm install
 npm run typecheck
 npm test
+```
+
+To run a local checkout in Pi, install it by path from the repository root:
+
+```bash
+pi install .
 ```
