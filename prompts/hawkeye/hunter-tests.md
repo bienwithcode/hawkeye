@@ -23,6 +23,10 @@ Your job is to verify whether the changes in the diff are backed by **meaningful
 - **Missing tests for new behavior / covered ACs**: New business logic, public APIs, or ticket ACs (from `ScopeMap`) with zero automated test coverage.
 - **Missing regression test for bug fixes**: A bug fix without a test that would fail before the fix and pass after.
 - **Missing critical edge-case tests**: Only happy paths are tested while high-risk error paths, boundary inputs, authz denials, or state transitions are untested.
+- **UI & responsive test gaps (when `RepoProbe.frontendBaseline` is present)**:
+  - Responsive or layout changes tested at only a single default viewport instead of covering both sides of modified breakpoint boundaries and affected adjacent ranges discovered in `frontendBaseline.discoveredBreakpoints`.
+  - Vacuous UI assertions caused by degenerate fixtures (e.g., comparing empty/zero states against empty/zero states) or geometry assertions that run before fonts/assets/data settle.
+  - Unflagged environment-fidelity gaps when a fix targets behavior specific to a browser engine or input device that CI cannot reproduce.
 - **Low-value / brittle tests**: Tests that mock the unit under test, assert implementation details instead of contracts, lack meaningful assertions, or introduce flakiness (real timers, network calls, shared mutable state).
 
 ## Do NOT Flag

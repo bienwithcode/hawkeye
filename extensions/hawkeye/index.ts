@@ -13,6 +13,7 @@ import {
   writeReportToFile,
 } from "./report/formatter.js";
 import { buildRunLog, defaultRunLogDir, writeRunLog } from "./report/run-log.js";
+import { detectFrontendSurface } from "./triage/frontend-surface.js";
 import { classifyRisk } from "./triage/risk-classifier.js";
 import {
   CandidateFindingSchema,
@@ -36,6 +37,7 @@ const SPECIALIST_PROMPTS = [
   "hunter-readability",
   "hunter-security-perf",
   "hunter-tests",
+  "hunter-frontend-ui",
   "voter",
 ] as const;
 
@@ -44,7 +46,7 @@ export function registerHawkeyeExtension(pi: ExtensionAPI): void {
     name: "hawkeye_get_prompt",
     label: "Hawkeye Prompt Loader",
     description:
-      "Load a packaged Hawkeye specialist prompt template by name (scout, requirements-normalizer, scope-gate, hunter-design, hunter-correctness, hunter-readability, hunter-security-perf, hunter-tests, voter).",
+      "Load a packaged Hawkeye specialist prompt template by name (scout, requirements-normalizer, scope-gate, hunter-design, hunter-correctness, hunter-readability, hunter-security-perf, hunter-tests, hunter-frontend-ui, voter).",
     promptSnippet: "Load packaged Hawkeye specialist prompt templates for spawn calls.",
     annotations: { readOnlyHint: true },
     parameters: Type.Object({
@@ -87,9 +89,11 @@ export function registerHawkeyeExtension(pi: ExtensionAPI): void {
         files: diff.files,
         modeOverride: params.mode,
       });
+      const frontend = detectFrontendSurface(diff.files);
 
       const payload = {
         risk,
+        frontend,
         repo,
         summary: {
           fileCount: diff.files.length,

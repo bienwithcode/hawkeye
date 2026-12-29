@@ -17,7 +17,7 @@ Follow this deterministic 4-phase pipeline using Hawkeye's deterministic tools a
 1. Extract parameters flexibly from the user input above — accept **either** CLI flags (`--base`, `--staged`, `--range`, `--ticket`, `--pr`, `--intent`, `--mode`, `--json`, `--out`) **or** natural / key-value text (e.g., `ticket: PROJ-123`, `pr: 456`, `base: main`, `note: focus on concurrency / ignore migration`). Treat any free-form `note:` or extra instructions as `intent` and pass them to the Scope Gate and relevant hunters.
 2. Call `hawkeye_preflight` with the diff/mode flags. If `summary.fileCount === 0`, inform the user there are no reviewable changes and stop.
 3. If `--ticket`, `--pr`, or `--intent` was supplied, call `hawkeye_load_context`.
-4. Load `scout` prompt via `hawkeye_get_prompt({ name: "scout" })` and `spawn` a read-only child using model group `hawkeye-scout` to produce `RepoProbe`.
+4. Load `scout` prompt via `hawkeye_get_prompt({ name: "scout" })` and `spawn` a read-only child using model group `hawkeye-scout` with `preflight.summary.touchedFiles` and `preflight.frontend` to produce `RepoProbe` (including `frontendBaseline` whenever `preflight.frontend.hasFrontendChanges === true` or Scout observes UI markup/styles in touched files).
 5. If `hawkeye_load_context` returned a ticket with comments (`hasComments === true`), load `requirements-normalizer` via `hawkeye_get_prompt` and `spawn` a read-only child (`hawkeye-scout`) to produce the normalized `RequirementContext` (respecting chronological comment precedence).
 6. Record `RepoProbe` and `RequirementContext` (if present) in the `notebook` so all downstream agents share the same canonical baseline.
 
@@ -28,14 +28,16 @@ Follow this deterministic 4-phase pipeline using Hawkeye's deterministic tools a
 - If `scopeMap.failFastRecommended === true`, stop and present the scope/spec drift findings to the user immediately with `scopeMap.failFastReason` before spending tokens on Phase 1B.
 
 ## Phase 1B — Parallel Code Hunters
+- Determine whether frontend/UI hunting is active: `hasFrontendSurface = preflight.frontend.hasFrontendChanges === true || Boolean(repoProbe.frontendBaseline)`.
 - Load the specialist prompts via `hawkeye_get_prompt`:
-  - When `risk.runAllFiveHunters === true` (`medium` or `high` risk): `spawn` all 5 hunters in parallel using model group `hawkeye-hunter`:
+  - When `risk.runAllFiveHunters === true` (`medium` or `high` risk): `spawn` all 5 hunters in parallel using model group `hawkeye-hunter` (plus `hunter-frontend-ui` in parallel when `hasFrontendSurface === true`):
     1. `hunter-design`
     2. `hunter-correctness`
     3. `hunter-readability`
     4. `hunter-security-perf`
     5. `hunter-tests`
-  - When `risk.runAllFiveHunters === false` (`low` risk): run 2 focused parallel passes (`hunter-correctness` + `hunter-security-perf` combined, and `hunter-design` + `hunter-tests` combined).
+    6. `hunter-frontend-ui` *(conditional — only when `hasFrontendSurface === true`)*
+  - When `risk.runAllFiveHunters === false` (`low` risk): run 2 focused parallel passes (`hunter-correctness` + `hunter-security-perf` combined, and `hunter-design` + `hunter-tests` combined), plus `hunter-frontend-ui` in parallel when `hasFrontendSurface === true`.
 - Wait for all spawned hunters to complete.
 - Collect all `CandidateFinding` arrays (including Phase 1A findings) and call `hawkeye_dedup_findings` passing both `candidates` and `touchedFiles` (the list of file paths from `hawkeye_preflight.summary.touchedFiles`).
 - If `deduplicatedCount === 0`, call `hawkeye_tally_votes` with empty arrays to emit the clean verdict report and stop.
