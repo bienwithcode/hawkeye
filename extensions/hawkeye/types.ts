@@ -7,8 +7,32 @@ export const ReviewAxisSchema = Type.Union([
   Type.Literal("security-performance"),
   Type.Literal("tests"),
   Type.Literal("scope-compliance"),
+  Type.Literal("frontend-ui"),
 ]);
 export type ReviewAxis = Static<typeof ReviewAxisSchema>;
+
+export const FrontendSurfaceCategorySchema = Type.Union([
+  Type.Literal("styles"),
+  Type.Literal("markup-templates"),
+  Type.Literal("client-scripts"),
+  Type.Literal("ui-tests"),
+]);
+export type FrontendSurfaceCategory = Static<typeof FrontendSurfaceCategorySchema>;
+
+export const FrontendSurfaceSchema = Type.Object({
+  hasFrontendChanges: Type.Boolean(),
+  categories: Type.Array(FrontendSurfaceCategorySchema),
+  files: Type.Array(Type.String()),
+});
+export type FrontendSurface = Static<typeof FrontendSurfaceSchema>;
+
+export const FrontendBaselineSchema = Type.Object({
+  uiStack: Type.Array(Type.String()),
+  discoveredBreakpoints: Type.Array(Type.String()),
+  cascadingStylesheets: Type.Array(Type.String()),
+  uiTestHarness: Type.Optional(Type.String()),
+});
+export type FrontendBaseline = Static<typeof FrontendBaselineSchema>;
 
 export const ScopeIssueTypeSchema = Type.Union([
   Type.Literal("missing-scope"),
@@ -137,6 +161,7 @@ export const RepoProbeSchema = Type.Object({
   repoHealth: RepoHealthSchema,
   architectureSummary: Type.String({ minLength: 1 }),
   knownLegacyConstraints: Type.Array(Type.String()),
+  frontendBaseline: Type.Optional(FrontendBaselineSchema),
 });
 export type RepoProbe = Static<typeof RepoProbeSchema>;
 

@@ -202,4 +202,31 @@ describe("deduplicateFindings", () => {
     expect(result).toHaveLength(3);
     expect(result.every((f) => f.possibleDuplicateOf === undefined)).toBe(true);
   });
+
+  it("merges overlapping frontend-ui and correctness findings on the same file", () => {
+    const result = deduplicateFindings([
+      makeCandidate({
+        id: "fe-1",
+        axis: "frontend-ui",
+        file: "src/styles/card-grid.css",
+        startLine: 18,
+        endLine: 26,
+        severity: "high",
+        title: "Fixed card height clips wrapped label text",
+      }),
+      makeCandidate({
+        id: "c-2",
+        axis: "correctness",
+        file: "src/styles/card-grid.css",
+        startLine: 20,
+        endLine: 28,
+        severity: "medium",
+        title: "Fixed card height overflows wrapped label text",
+      }),
+    ]);
+
+    expect(result).toHaveLength(1);
+    expect(result[0].severity).toBe("high");
+    expect(result[0].hunterAxes).toEqual(["frontend-ui", "correctness"]);
+  });
 });

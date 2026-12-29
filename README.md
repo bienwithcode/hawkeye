@@ -4,7 +4,7 @@
 
 It combines:
 - **Upstream 3-Way Scope & Spec Gate (`Ticket/Spec ↔ PR Description ↔ Diff`)** — including chronological ticket comment normalization so amended or descoped requirements never trigger false positives.
-- **Five Classical Review Dimensions** — Design, Correctness & Edge Cases, Readability & Maintainability, Security & Performance, and Tests.
+- **Five Classical Review Dimensions + Conditional Frontend/UI Hunter** — Design, Correctness & Edge Cases, Readability & Maintainability, Security & Performance, Tests, plus a conditional Frontend & UI hunter (responsive continuity, cascade, interaction modalities, accessibility, client runtime) activated automatically only when UI/frontend surfaces are touched.
 - **Cross-Model Verification & Deterministic Quorum Voting** — filters out AI hallucinations, subjective nits, and anti-pattern mimicry.
 - **First-Principles, Legacy-Safe Review** — evaluates delta quality and Strangler/Seam discipline on both clean and degraded legacy repositories without ever forcing new code to imitate bad legacy patterns.
 

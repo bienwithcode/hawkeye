@@ -45,6 +45,17 @@ describe("Hawkeye Pi extension", () => {
     const text = result.content[0].type === "text" ? result.content[0].text : "";
     expect(text).toContain("Independent Verification Voter");
     expect(text).toContain("antiMimicryFlag");
+
+    const feResult = await getPrompt.execute(
+      "call-1b",
+      { name: "hunter-frontend-ui" },
+      undefined,
+      undefined,
+      { cwd: process.cwd() } as never
+    );
+    const feText = feResult.content[0].type === "text" ? feResult.content[0].text : "";
+    expect(feText).toContain("Frontend & UI Hunter");
+    expect(feText).toContain("frontend-ui");
   });
 
   it("runs dedup -> tally end-to-end through registered extension tools", async () => {

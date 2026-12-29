@@ -187,6 +187,7 @@ function sharedIdentifierCount(a: string, b: string): number {
 const AXIS_FAMILY: Record<ReviewAxis, string> = {
   correctness: "defect",
   "security-performance": "defect",
+  "frontend-ui": "defect",
   design: "structure",
   readability: "structure",
   tests: "tests",

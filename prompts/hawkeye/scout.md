@@ -12,6 +12,8 @@ Your job is to inspect the repository quickly and produce a **factual, objective
 ## Inputs
 - **Touched Files**:
 {{TOUCHED_FILES}}
+- **Frontend Surface Signal (from preflight, optional)**:
+{{FRONTEND_SURFACE}}
 - **Local Check Summary (optional)**:
 {{LOCAL_CHECKS}}
 
@@ -24,6 +26,12 @@ Your job is to inspect the repository quickly and produce a **factual, objective
    - `legacy-degraded`: Severe structural debt (e.g., God files, missing layers, tight coupling, no/minimal automated tests, pervasive anti-patterns).
 4. Record `knownLegacyConstraints` — factual constraints that new code may be forced to interface with (e.g., *"Legacy OrderService exposes a global singleton DB handle"*, *"No unit test harness exists for the legacy billing module"*).
 5. Distinguish **neutral conventions** (formatting, naming casing, standard logger) from **anti-patterns** so downstream hunters never enforce bad patterns.
+6. **Conditional Frontend Baseline**: If `FRONTEND_SURFACE.hasFrontendChanges === true`, OR if you observe while inspecting the touched files that any touched file renders UI markup, styles, or client DOM logic, populate `frontendBaseline` with:
+   - `uiStack`: observed styling mechanism (e.g., plain CSS, SCSS, utility framework, design tokens, CSS Modules) and view/component layer.
+   - `discoveredBreakpoints`: responsive query thresholds (`@media`, `@container`, theme breakpoint config) actually defined in the repository's config, touched stylesheets, and related layout stylesheets.
+   - `cascadingStylesheets`: global, theme, or parent stylesheets that cascade onto the touched views/components.
+   - `uiTestHarness`: observed browser/component test runner, if any.
+   Omit `frontendBaseline` completely when the diff has no UI/frontend surface.
 
 ## Output Contract
 Return **valid JSON only** matching `RepoProbe`:
@@ -37,6 +45,12 @@ Return **valid JSON only** matching `RepoProbe`:
   "architectureSummary": "Concise 2-4 sentence factual summary of the repository layout and boundaries around the touched files.",
   "knownLegacyConstraints": [
     "Concrete legacy boundary or constraint observed in touched areas (empty array if none)."
-  ]
+  ],
+  "frontendBaseline": {
+    "uiStack": ["Optional — omit entire frontendBaseline object for non-frontend diffs"],
+    "discoveredBreakpoints": ["Exact breakpoint/media queries found in repo config or stylesheets"],
+    "cascadingStylesheets": ["Global/theme stylesheets cascading onto touched views"],
+    "uiTestHarness": "Optional browser/component test runner"
+  }
 }
 ```
